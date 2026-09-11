@@ -1,0 +1,36 @@
+[package]
+name = "pocket-chess-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pocket-chess-server"
+path = "src/main.rs"
+
+[dependencies]
+protocol = { path = "../protocol" }
+chess-core = { path = "../chess-core" }
+axum = { version = "0.8", features = ["ws"] }
+tokio.workspace = true
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+rand.workspace = true
+sha2 = "0.10"
+anyhow.workspace = true
+futures-util.workspace = true
+tower-http = { version = "0.6", features = ["trace", "limit"] }
+
+[dev-dependencies]
+tokio-tungstenite.workspace = true
+tempfile = "3"
+uuid.workspace = true
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }

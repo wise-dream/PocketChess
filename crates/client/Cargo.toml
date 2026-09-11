@@ -1,0 +1,49 @@
+[package]
+name = "pocket-chess"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pocket-chess"
+path = "src/main.rs"
+
+[lib]
+name = "client"
+path = "src/lib.rs"
+
+[features]
+default = ["sound"]
+sound = ["dep:rodio"]
+
+[dependencies]
+protocol = { path = "../protocol" }
+chess-core = { path = "../chess-core" }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "wayland", "x11", "persistence", "clipboard", "accesskit"] }
+egui = "0.38"
+egui-phosphor = "0.15"
+resvg = { version = "0.51", default-features = false }
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+directories = "6"
+notify-rust = "4.19"
+rodio = { version = "0.23", default-features = false, features = ["playback"], optional = true }
+rand.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.28", default-features = false }
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["snapshot", "wgpu"] }
+pocket-chess-server = { path = "../server" }
+tempfile = "3"
