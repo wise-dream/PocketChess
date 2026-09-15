@@ -1,0 +1,18 @@
+# Plain server without TLS, for a LAN or for testing:
+#   docker compose -f docker-compose.local.yml up -d --build
+# Clients connect to ws://<this-host>:7878/ws (type "192.168.x.y:7878" in the app).
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: pocket-chess-server:latest
+    restart: unless-stopped
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - pocket-data:/data
+    ports:
+      - "7878:7878"
+volumes:
+  pocket-data:

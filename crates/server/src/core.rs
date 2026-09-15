@@ -520,6 +520,22 @@ impl Core {
             }
             Command::Friends => Ok(Some(Reply::Friends { data: self.friends_data(user).await? })),
             Command::AddFriend { code } => self.add_friend(user, &normalize_code(&code)).await.map(|_| None),
+            Command::AddFriendUser { user_id } => {
+                let played = sqlx::query(
+                    "SELECT 1 FROM games WHERE (white_id = ? AND black_id = ?) OR (white_id = ? AND black_id = ?) LIMIT 1",
+                )
+                .bind(user)
+                .bind(&user_id)
+                .bind(&user_id)
+                .bind(user)
+                .fetch_optional(&self.db)
+                .await?;
+                if played.is_none() {
+                    return err(ErrorCode::Forbidden, "you have not played with this user");
+                }
+                let code: String = sqlx::query("SELECT friend_code FROM users WHERE id = ?").bind(&user_id).fetch_one(&self.db).await?.get("friend_code");
+                self.add_friend(user, &code).await.map(|_| None)
+            }
             Command::AcceptFriend { user_id } => self.accept_friend(user, &user_id).await.map(|_| None),
             Command::RemoveFriend { user_id } => self.remove_friend(user, &user_id).await.map(|_| None),
             Command::InviteFriend { user_id, settings } => {

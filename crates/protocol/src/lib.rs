@@ -76,6 +76,8 @@ pub enum Command {
     History { before: Option<i64>, limit: u32 },
     Friends,
     AddFriend { code: String },
+    /// Send a friend request to someone you have played with.
+    AddFriendUser { user_id: UserId },
     AcceptFriend { user_id: UserId },
     /// Removes a friend, cancels an outgoing request or declines an incoming one.
     RemoveFriend { user_id: UserId },
@@ -273,7 +275,7 @@ pub struct FriendInfo {
     pub state: FriendState,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct FriendsData {
     pub friends: Vec<FriendInfo>,
     pub recent: Vec<UserInfo>,

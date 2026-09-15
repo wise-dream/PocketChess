@@ -1,0 +1,11 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$POCKET_DOMAIN} {
+	encode zstd gzip
+	# WebSocket upgrade is proxied transparently; long-lived connections are fine.
+	reverse_proxy server:7878 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

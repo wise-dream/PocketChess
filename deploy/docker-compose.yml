@@ -1,0 +1,43 @@
+# Pocket Chess: game server + Caddy (automatic HTTPS via Let's Encrypt).
+# Usage (from the deploy/ directory):
+#   cp .env.example .env   # set POCKET_DOMAIN and ACME_EMAIL
+#   docker compose up -d --build
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: pocket-chess-server:latest
+    restart: unless-stopped
+    environment:
+      POCKET_BIND: 0.0.0.0:7878
+      POCKET_DB: /data/pocket-chess.db
+      POCKET_TRUST_PROXY: "true"
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - pocket-data:/data
+    expose:
+      - "7878"
+    stop_grace_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      POCKET_DOMAIN: ${POCKET_DOMAIN:?set POCKET_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pocket-data:
+  caddy-data:
+  caddy-config:

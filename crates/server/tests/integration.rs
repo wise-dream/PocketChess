@@ -552,7 +552,11 @@ async fn friends_presence_and_invites() {
         r => panic!("{r:?}"),
     };
     assert_eq!(data.recent.len(), 1);
-    a.ok(Command::RemoveFriend { user_id: bid }).await;
+    a.ok(Command::RemoveFriend { user_id: bid.clone() }).await;
+    // Re-adding a recent opponent by id works; a stranger cannot be added by id.
+    a.ok(Command::AddFriendUser { user_id: bid }).await;
+    let carol = c.me.id.clone();
+    assert_eq!(a.err(Command::AddFriendUser { user_id: carol }).await, ErrorCode::Forbidden);
     srv.stop().await;
 }
 
