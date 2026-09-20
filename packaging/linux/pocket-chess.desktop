@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pocket Chess
+GenericName=Online chess
+Comment=Play chess with friends, correspondence or with a clock
+Comment[ru]=Шахматы с друзьями: по переписке или с часами
+Exec=pocket-chess
+Icon=pocket-chess
+Terminal=false
+Categories=Game;BoardGame;
+StartupWMClass=pocket-chess

@@ -50,3 +50,15 @@ tray-icon = { version = "0.28", default-features = false }
 egui_kittest = { version = "0.38", features = ["snapshot", "wgpu"] }
 pocket-chess-server = { path = "../server" }
 tempfile = "3"
+
+[package.metadata.deb]
+name = "pocket-chess"
+maintainer = "Pocket Chess contributors"
+section = "games"
+extended-description = "Desktop client for playing chess online with friends: correspondence games without a clock or games with a server-controlled clock."
+assets = [
+    ["target/release/pocket-chess", "usr/bin/", "755"],
+    ["../../packaging/linux/pocket-chess.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/icons/pocket-chess-256.png", "usr/share/icons/hicolor/256x256/apps/pocket-chess.png", "644"],
+    ["../../assets/pieces/LICENSE.md", "usr/share/doc/pocket-chess/PIECES-LICENSE.md", "644"],
+]
