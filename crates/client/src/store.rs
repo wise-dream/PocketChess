@@ -40,7 +40,15 @@ pub struct GameView {
 impl GameView {
     pub fn new(state: GameState) -> Option<GameView> {
         let game = Game::from_uci_moves(&state.moves).ok()?;
-        Some(GameView { display: game.clone(), game, state, pending: None, received_at: Instant::now(), view_ply: None, anim: None })
+        Some(GameView {
+            display: game.clone(),
+            game,
+            state,
+            pending: None,
+            received_at: Instant::now(),
+            view_ply: None,
+            anim: None,
+        })
     }
 
     /// Applies a newer snapshot. Returns the moves that were added (for sounds/animation).
@@ -55,7 +63,11 @@ impl GameView {
         }
         let game = Game::from_uci_moves(&state.moves).ok()?;
         let old_ply = self.game.ply();
-        let added: Vec<PlayedMove> = if game.ply() >= old_ply { game.moves()[old_ply..].to_vec() } else { Vec::new() };
+        let added: Vec<PlayedMove> = if game.ply() >= old_ply {
+            game.moves()[old_ply..].to_vec()
+        } else {
+            Vec::new()
+        };
         if let Some(p) = &self.pending
             && (game.ply() > p.ply || state.status == GameStatus::Finished)
         {
@@ -93,11 +105,15 @@ impl GameView {
 
     /// True when it is `me`'s turn in the live position and nothing is pending.
     pub fn my_turn(&self, me: &str) -> bool {
-        self.is_active() && self.pending.is_none() && self.my_color(me) == Some(self.display.side_to_move())
+        self.is_active()
+            && self.pending.is_none()
+            && self.my_color(me) == Some(self.display.side_to_move())
     }
 
     pub fn shown_ply(&self) -> usize {
-        self.view_ply.unwrap_or(self.display.ply()).min(self.display.ply())
+        self.view_ply
+            .unwrap_or(self.display.ply())
+            .min(self.display.ply())
     }
 
     /// Remaining clock time in ms for `c`, counted down locally since the snapshot.
@@ -171,13 +187,19 @@ impl Store {
     /// Invitations addressed to me.
     pub fn invites(&self) -> Vec<&RoomInfo> {
         let me = self.me_id();
-        self.my_rooms.iter().filter(|r| r.invitee.as_ref().is_some_and(|i| i.id == me)).collect()
+        self.my_rooms
+            .iter()
+            .filter(|r| r.invitee.as_ref().is_some_and(|i| i.id == me))
+            .collect()
     }
 
     /// Rooms I created.
     pub fn own_rooms(&self) -> Vec<&RoomInfo> {
         let me = self.me_id();
-        self.my_rooms.iter().filter(|r| r.creator.id == me).collect()
+        self.my_rooms
+            .iter()
+            .filter(|r| r.creator.id == me)
+            .collect()
     }
 
     pub fn clear_session(&mut self) {
@@ -192,8 +214,16 @@ mod tests {
     fn state(moves: &[&str], version: u64) -> GameState {
         GameState {
             id: "g".into(),
-            white: PlayerInfo { id: "w".into(), name: "W".into(), online: true },
-            black: PlayerInfo { id: "b".into(), name: "B".into(), online: true },
+            white: PlayerInfo {
+                id: "w".into(),
+                name: "W".into(),
+                online: true,
+            },
+            black: PlayerInfo {
+                id: "b".into(),
+                name: "B".into(),
+                online: true,
+            },
             time: None,
             moves: moves.iter().map(|s| s.to_string()).collect(),
             status: GameStatus::Active,
@@ -214,7 +244,11 @@ mod tests {
     fn versions_and_pending() {
         let mut g = GameView::new(state(&[], 1)).unwrap();
         assert!(g.my_turn("w"));
-        g.pending = Some(PendingMove { uci: "e2e4".into(), cmd_id: "c".into(), ply: 0 });
+        g.pending = Some(PendingMove {
+            uci: "e2e4".into(),
+            cmd_id: "c".into(),
+            ply: 0,
+        });
         g.rebuild_display();
         assert_eq!(g.display.ply(), 1);
         assert!(!g.my_turn("w"));
@@ -233,7 +267,11 @@ mod tests {
     #[test]
     fn invalid_pending_is_dropped() {
         let mut g = GameView::new(state(&["e2e4"], 2)).unwrap();
-        g.pending = Some(PendingMove { uci: "e2e4".into(), cmd_id: "c".into(), ply: 1 });
+        g.pending = Some(PendingMove {
+            uci: "e2e4".into(),
+            cmd_id: "c".into(),
+            ply: 1,
+        });
         g.rebuild_display();
         assert!(g.pending.is_none());
     }

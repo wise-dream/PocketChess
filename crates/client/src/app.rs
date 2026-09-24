@@ -30,7 +30,8 @@ pub enum TcChoice {
     Custom,
 }
 
-pub const TC_PRESETS: [(u64, u64); 7] = [(3, 0), (3, 2), (5, 0), (5, 3), (10, 0), (10, 5), (15, 10)];
+pub const TC_PRESETS: [(u64, u64); 7] =
+    [(3, 0), (3, 2), (5, 0), (5, 3), (10, 0), (10, 5), (15, 10)];
 
 pub struct CreateForm {
     pub visibility: Visibility,
@@ -44,7 +45,14 @@ pub struct CreateForm {
 
 impl Default for CreateForm {
     fn default() -> Self {
-        CreateForm { visibility: Visibility::Private, color: ColorPref::Random, tc: TcChoice::None, custom_min: 20.0, custom_inc: 10.0, invite: None }
+        CreateForm {
+            visibility: Visibility::Private,
+            color: ColorPref::Random,
+            tc: TcChoice::None,
+            custom_min: 20.0,
+            custom_inc: 10.0,
+            invite: None,
+        }
     }
 }
 
@@ -106,8 +114,13 @@ enum Purpose {
     CreateRoom,
     Join,
     OpenGame(GameId),
-    Move { game: GameId, cmd_id: String },
-    History { append: bool },
+    Move {
+        game: GameId,
+        cmd_id: String,
+    },
+    History {
+        append: bool,
+    },
     RotateKey,
     SetName,
     Invite(String),
@@ -142,7 +155,12 @@ pub struct PocketApp {
 
 impl PocketApp {
     /// Creates the app. `net` is None in UI tests that inject data directly.
-    pub fn new(ctx: &egui::Context, settings: Settings, with_net: bool, wayland: bool) -> PocketApp {
+    pub fn new(
+        ctx: &egui::Context,
+        settings: Settings,
+        with_net: bool,
+        wayland: bool,
+    ) -> PocketApp {
         crate::theme::install_fonts(ctx);
         crate::theme::apply(ctx);
         let net = with_net.then(|| {
@@ -151,11 +169,19 @@ impl PocketApp {
         });
         let has_profile = settings.account_key.is_some() || !settings.name.is_empty();
         let ui = UiState {
-            screen: if has_profile { Screen::Home } else { Screen::Onboarding },
+            screen: if has_profile {
+                Screen::Home
+            } else {
+                Screen::Onboarding
+            },
             back_stack: Vec::new(),
             join_code: String::new(),
             create: CreateForm::default(),
-            onboarding: Onboarding { name: settings.name.clone(), server: display_server(&settings.server_url), ..Default::default() },
+            onboarding: Onboarding {
+                name: settings.name.clone(),
+                server: display_server(&settings.server_url),
+                ..Default::default()
+            },
             friend_code: String::new(),
             name_edit: settings.name.clone(),
             server_edit: display_server(&settings.server_url),
@@ -312,7 +338,10 @@ impl PocketApp {
         self.settings.name.clear();
         self.save_settings_now();
         self.store.clear_session();
-        self.ui.onboarding = Onboarding { server: display_server(&self.settings.server_url), ..Default::default() };
+        self.ui.onboarding = Onboarding {
+            server: display_server(&self.settings.server_url),
+            ..Default::default()
+        };
         self.ui.back_stack.clear();
         self.ui.screen = Screen::Onboarding;
     }
@@ -344,16 +373,31 @@ impl PocketApp {
 
     pub fn open_game(&mut self, id: &str) {
         self.go(Screen::Game(id.to_string()));
-        self.send_req(Command::GetGame { game_id: id.to_string() }, Purpose::OpenGame(id.to_string()));
+        self.send_req(
+            Command::GetGame {
+                game_id: id.to_string(),
+            },
+            Purpose::OpenGame(id.to_string()),
+        );
     }
 
     // ------------------------------------------------------------------ commands
 
     pub fn create_room(&mut self) {
         let f = &self.ui.create;
-        let settings = RoomSettings { visibility: f.visibility, color: f.color, time: f.time() };
+        let settings = RoomSettings {
+            visibility: f.visibility,
+            color: f.color,
+            time: f.time(),
+        };
         match f.invite.clone() {
-            Some(friend) => self.request(Command::InviteFriend { user_id: friend.id.clone(), settings }, Purpose::Invite(friend.name)),
+            Some(friend) => self.request(
+                Command::InviteFriend {
+                    user_id: friend.id.clone(),
+                    settings,
+                },
+                Purpose::Invite(friend.name),
+            ),
             None => self.request(Command::CreateRoom { settings }, Purpose::CreateRoom),
         }
     }
@@ -367,15 +411,30 @@ impl PocketApp {
     }
 
     pub fn join_room(&mut self, room_id: &str) {
-        self.request(Command::JoinRoom { room_id: room_id.to_string() }, Purpose::Join);
+        self.request(
+            Command::JoinRoom {
+                room_id: room_id.to_string(),
+            },
+            Purpose::Join,
+        );
     }
 
     pub fn cancel_room(&mut self, room_id: &str) {
-        self.request(Command::CancelRoom { room_id: room_id.to_string() }, Purpose::Toast);
+        self.request(
+            Command::CancelRoom {
+                room_id: room_id.to_string(),
+            },
+            Purpose::Toast,
+        );
     }
 
     pub fn decline_invite(&mut self, room_id: &str) {
-        self.request(Command::DeclineInvite { room_id: room_id.to_string() }, Purpose::Toast);
+        self.request(
+            Command::DeclineInvite {
+                room_id: room_id.to_string(),
+            },
+            Purpose::Toast,
+        );
     }
 
     pub fn game_cmd(&mut self, game: &str, cmd: Command) {
@@ -383,8 +442,16 @@ impl PocketApp {
     }
 
     pub fn load_history(&mut self, append: bool) {
-        let before = if append { self.store.history.last().and_then(|g| g.ended_at) } else { None };
-        if self.send_req(Command::History { before, limit: 30 }, Purpose::History { append }) && !append {
+        let before = if append {
+            self.store.history.last().and_then(|g| g.ended_at)
+        } else {
+            None
+        };
+        if self.send_req(
+            Command::History { before, limit: 30 },
+            Purpose::History { append },
+        ) && !append
+        {
             self.store.history_loaded = true;
         }
     }
@@ -397,7 +464,12 @@ impl PocketApp {
     }
 
     pub fn add_friend_user(&mut self, user_id: &str) {
-        self.request(Command::AddFriendUser { user_id: user_id.to_string() }, Purpose::AddFriend);
+        self.request(
+            Command::AddFriendUser {
+                user_id: user_id.to_string(),
+            },
+            Purpose::AddFriend,
+        );
     }
 
     pub fn friend_cmd(&mut self, cmd: Command) {
@@ -419,36 +491,74 @@ impl PocketApp {
     pub fn play_move(&mut self, game_id: &str, mv: chess_core::UciMove, dragged: bool, now: f64) {
         let me = self.store.me_id().to_string();
         let anims = self.settings.animations;
-        let Some(gv) = self.store.games.get_mut(game_id) else { return };
+        let Some(gv) = self.store.games.get_mut(game_id) else {
+            return;
+        };
         if !gv.my_turn(&me) {
             return;
         }
         let uci = mv.to_string();
         let ply = gv.game.ply();
         let cmd_id = uuid::Uuid::new_v4().simple().to_string();
-        gv.pending = Some(PendingMove { uci: uci.clone(), cmd_id: cmd_id.clone(), ply });
+        gv.pending = Some(PendingMove {
+            uci: uci.clone(),
+            cmd_id: cmd_id.clone(),
+            ply,
+        });
         gv.view_ply = None;
         gv.rebuild_display();
-        let Some(played) = gv.display.moves().last().cloned() else { return };
-        gv.anim = (!dragged && anims).then_some(Anim { from: played.from, to: played.to, ply: ply + 1, start: now });
-        let sfx = if played.check { Sfx::Check } else if played.capture { Sfx::Capture } else { Sfx::Move };
+        let Some(played) = gv.display.moves().last().cloned() else {
+            return;
+        };
+        gv.anim = (!dragged && anims).then_some(Anim {
+            from: played.from,
+            to: played.to,
+            ply: ply + 1,
+            start: now,
+        });
+        let sfx = if played.check {
+            Sfx::Check
+        } else if played.capture {
+            Sfx::Capture
+        } else {
+            Sfx::Move
+        };
         self.play(sfx);
-        let cmd = Command::Move { game_id: game_id.to_string(), ply: ply as u32, uci, cmd_id: cmd_id.clone() };
+        let cmd = Command::Move {
+            game_id: game_id.to_string(),
+            ply: ply as u32,
+            uci,
+            cmd_id: cmd_id.clone(),
+        };
         // Offline: the pending move stays and is re-sent after reconnecting.
-        self.send_req(cmd, Purpose::Move { game: game_id.to_string(), cmd_id });
+        self.send_req(
+            cmd,
+            Purpose::Move {
+                game: game_id.to_string(),
+                cmd_id,
+            },
+        );
     }
 
     // ------------------------------------------------------------------ feedback
 
     pub fn toast(&mut self, text: String) {
-        self.toasts.push(Toast { text, kind: ToastKind::Info, until: Instant::now() + Duration::from_secs(3) });
+        self.toasts.push(Toast {
+            text,
+            kind: ToastKind::Info,
+            until: Instant::now() + Duration::from_secs(3),
+        });
         if self.toasts.len() > 3 {
             self.toasts.remove(0);
         }
     }
 
     pub fn toast_error(&mut self, text: String) {
-        self.toasts.push(Toast { text, kind: ToastKind::Error, until: Instant::now() + Duration::from_secs(5) });
+        self.toasts.push(Toast {
+            text,
+            kind: ToastKind::Error,
+            until: Instant::now() + Duration::from_secs(5),
+        });
         if self.toasts.len() > 3 {
             self.toasts.remove(0);
         }
@@ -475,7 +585,9 @@ impl PocketApp {
             }
             self.play(Sfx::Notify);
             if important && self.settings.flash_taskbar {
-                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational));
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                    egui::UserAttentionType::Informational,
+                ));
             }
         } else {
             self.toast(body);
@@ -488,7 +600,13 @@ impl PocketApp {
     }
 
     pub fn invite_text(&self, code: &str) -> String {
-        fmt(self.t(T::InviteText), &[&display_server(&self.settings.server_url), &format_code(code)])
+        fmt(
+            self.t(T::InviteText),
+            &[
+                &display_server(&self.settings.server_url),
+                &format_code(code),
+            ],
+        )
     }
 
     // ------------------------------------------------------------------ PGN
@@ -503,7 +621,9 @@ impl PocketApp {
             black: s.black.name.clone(),
             time_control: Some(s.time.map(|t| t.pgn()).unwrap_or_else(|| "-".into())),
             termination: s.reason.map(|r| match r {
-                EndReason::Timeout | EndReason::TimeoutInsufficientMaterial => "time forfeit".into(),
+                EndReason::Timeout | EndReason::TimeoutInsufficientMaterial => {
+                    "time forfeit".into()
+                }
                 EndReason::Aborted => "abandoned".into(),
                 _ => "normal".into(),
             }),
@@ -512,12 +632,22 @@ impl PocketApp {
     }
 
     pub fn save_pgn(&mut self, game_id: &str) {
-        let Some(gv) = self.store.games.get(game_id) else { return };
+        let Some(gv) = self.store.games.get(game_id) else {
+            return;
+        };
         let text = self.pgn(gv);
         let dir = directories::UserDirs::new()
-            .and_then(|u| u.download_dir().map(|d| d.to_path_buf()).or_else(|| Some(u.home_dir().to_path_buf())))
+            .and_then(|u| {
+                u.download_dir()
+                    .map(|d| d.to_path_buf())
+                    .or_else(|| Some(u.home_dir().to_path_buf()))
+            })
             .unwrap_or_else(std::env::temp_dir);
-        let safe = |s: &str| s.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect::<String>();
+        let safe = |s: &str| {
+            s.chars()
+                .map(|c| if c.is_alphanumeric() { c } else { '_' })
+                .collect::<String>()
+        };
         let name = format!(
             "pocket-chess_{}_{}-vs-{}_{}.pgn",
             crate::ui::widgets::format_date_pgn(gv.state.created_at).replace('.', "-"),
@@ -534,7 +664,9 @@ impl PocketApp {
 
     pub fn result_text(&self, gv: &GameView) -> String {
         let me = self.store.me_id();
-        let (Some(result), Some(reason)) = (gv.state.result, gv.state.reason) else { return String::new() };
+        let (Some(result), Some(reason)) = (gv.state.result, gv.state.reason) else {
+            return String::new();
+        };
         let head = match (result.winner(), gv.my_color(me)) {
             (None, _) => self.t(T::ResultDraw),
             (Some(w), Some(c)) if w == c => self.t(T::YouWon),
@@ -582,7 +714,9 @@ impl PocketApp {
             return;
         }
         if let Some(r) = ctx.input(|i| i.viewport().inner_rect) {
-            self.settings.sizes.set(self.settings.view_mode, [r.width(), r.height()]);
+            self.settings
+                .sizes
+                .set(self.settings.view_mode, [r.width(), r.height()]);
         }
         self.settings.view_mode = mode;
         let s = self.settings.sizes.get(mode);
@@ -626,20 +760,31 @@ impl PocketApp {
             self.theme_applied = Some(self.settings.theme);
         }
         if self.applied_on_top != Some(self.settings.always_on_top) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(if self.settings.always_on_top {
-                egui::WindowLevel::AlwaysOnTop
-            } else {
-                egui::WindowLevel::Normal
-            }));
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                if self.settings.always_on_top {
+                    egui::WindowLevel::AlwaysOnTop
+                } else {
+                    egui::WindowLevel::Normal
+                },
+            ));
             self.applied_on_top = Some(self.settings.always_on_top);
         }
 
         let (focused, minimized, close) = ctx.input(|i| {
             let v = i.viewport();
-            (v.focused.unwrap_or(true), v.minimized.unwrap_or(false), v.close_requested())
+            (
+                v.focused.unwrap_or(true),
+                v.minimized.unwrap_or(false),
+                v.close_requested(),
+            )
         });
         self.focused = focused && !minimized;
-        if close && !self.quitting && self.settings.close_to_tray && self.tray.is_some() && self.can_hide() {
+        if close
+            && !self.quitting
+            && self.settings.close_to_tray
+            && self.tray.is_some()
+            && self.can_hide()
+        {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             self.hidden = true;
@@ -666,7 +811,9 @@ impl PocketApp {
 
         // Lobby subscription only while the rooms screen is visible.
         let want_lobby = self.ui.screen == Screen::Rooms && self.is_connected() && !self.hidden;
-        if want_lobby != self.lobby_watching && self.send_req(Command::WatchLobby { on: want_lobby }, Purpose::Toast) {
+        if want_lobby != self.lobby_watching
+            && self.send_req(Command::WatchLobby { on: want_lobby }, Purpose::Toast)
+        {
             self.lobby_watching = want_lobby;
         }
         if !self.is_connected() {
@@ -678,8 +825,17 @@ impl PocketApp {
 
         // Title shows how many games wait for my move.
         let me = self.store.me_id().to_string();
-        let waiting = self.store.active.iter().filter(|g| g.color_of_summary(&me) == Some(g.side_to_move())).count();
-        let title = if waiting > 0 { format!("({waiting}) Pocket Chess") } else { "Pocket Chess".to_string() };
+        let waiting = self
+            .store
+            .active
+            .iter()
+            .filter(|g| g.color_of_summary(&me) == Some(g.side_to_move()))
+            .count();
+        let title = if waiting > 0 {
+            format!("({waiting}) Pocket Chess")
+        } else {
+            "Pocket Chess".to_string()
+        };
         if title != self.last_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.last_title = title;
@@ -695,11 +851,19 @@ impl PocketApp {
             && let Some(c) = gv.state.clock.and_then(|c| c.running)
             && let Some(ms) = gv.remaining_ms(c)
         {
-            let step = if ms < 10_000 { 100 } else { (ms % 1000).max(20) };
+            let step = if ms < 10_000 {
+                100
+            } else {
+                (ms % 1000).max(20)
+            };
             wake(Duration::from_millis(step));
         }
         if let ConnState::Waiting { retry_at, .. } = &self.conn {
-            wake(retry_at.saturating_duration_since(now).min(Duration::from_secs(1)));
+            wake(
+                retry_at
+                    .saturating_duration_since(now)
+                    .min(Duration::from_secs(1)),
+            );
         }
         if let Some(t) = self.settings_dirty {
             let due = t + Duration::from_millis(800);
@@ -727,7 +891,15 @@ impl PocketApp {
             i.events
                 .iter()
                 .filter_map(|e| match e {
-                    egui::Event::Key { key, pressed: true, modifiers, repeat, .. } if !*repeat || matches!(key, egui::Key::ArrowLeft | egui::Key::ArrowRight) => {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        repeat,
+                        ..
+                    } if !*repeat
+                        || matches!(key, egui::Key::ArrowLeft | egui::Key::ArrowRight) =>
+                    {
                         Some((*key, *modifiers))
                     }
                     _ => None,
@@ -736,7 +908,11 @@ impl PocketApp {
         });
         for (key, m) in pressed {
             let action = self.settings.hotkeys.iter().find_map(|(a, b)| {
-                (egui::Key::from_name(&b.key) == Some(key) && b.ctrl == m.command && b.shift == m.shift && b.alt == m.alt).then_some(*a)
+                (egui::Key::from_name(&b.key) == Some(key)
+                    && b.ctrl == m.command
+                    && b.shift == m.shift
+                    && b.alt == m.alt)
+                    .then_some(*a)
             });
             let Some(action) = action else { continue };
             let plain = !m.command && !m.alt;
@@ -748,7 +924,11 @@ impl PocketApp {
     }
 
     pub fn run_action(&mut self, ctx: &egui::Context, action: HotkeyAction) {
-        let game = if let Screen::Game(id) = &self.ui.screen { Some(id.clone()) } else { None };
+        let game = if let Screen::Game(id) = &self.ui.screen {
+            Some(id.clone())
+        } else {
+            None
+        };
         match action {
             HotkeyAction::ModeFull => self.set_view_mode(ctx, ViewMode::Full),
             HotkeyAction::ModeCompact => self.set_view_mode(ctx, ViewMode::Compact),
@@ -771,7 +951,10 @@ impl PocketApp {
                     self.back();
                 }
             }
-            HotkeyAction::PrevMove | HotkeyAction::NextMove | HotkeyAction::FirstMove | HotkeyAction::LastMove => {
+            HotkeyAction::PrevMove
+            | HotkeyAction::NextMove
+            | HotkeyAction::FirstMove
+            | HotkeyAction::LastMove => {
                 if let Some(g) = game
                     && let Some(gv) = self.store.games.get_mut(&g)
                 {
@@ -816,14 +999,34 @@ impl PocketApp {
                 self.store.me = Some(me);
                 self.ui.onboarding.error = None;
                 // Re-send unconfirmed moves (idempotent thanks to cmd_id).
-                let pending: Vec<(String, PendingMove)> =
-                    self.store.games.iter().filter_map(|(id, g)| g.pending.clone().map(|p| (id.clone(), p))).collect();
+                let pending: Vec<(String, PendingMove)> = self
+                    .store
+                    .games
+                    .iter()
+                    .filter_map(|(id, g)| g.pending.clone().map(|p| (id.clone(), p)))
+                    .collect();
                 for (gid, p) in pending {
-                    let cmd = Command::Move { game_id: gid.clone(), ply: p.ply as u32, uci: p.uci.clone(), cmd_id: p.cmd_id.clone() };
-                    self.send_req(cmd, Purpose::Move { game: gid, cmd_id: p.cmd_id });
+                    let cmd = Command::Move {
+                        game_id: gid.clone(),
+                        ply: p.ply as u32,
+                        uci: p.uci.clone(),
+                        cmd_id: p.cmd_id.clone(),
+                    };
+                    self.send_req(
+                        cmd,
+                        Purpose::Move {
+                            game: gid,
+                            cmd_id: p.cmd_id,
+                        },
+                    );
                 }
                 if let Screen::Game(id) = self.ui.screen.clone() {
-                    self.send_req(Command::GetGame { game_id: id.clone() }, Purpose::OpenGame(id));
+                    self.send_req(
+                        Command::GetGame {
+                            game_id: id.clone(),
+                        },
+                        Purpose::OpenGame(id),
+                    );
                 }
                 self.store.history_loaded = false;
                 self.lobby_watching = false;
@@ -868,10 +1071,14 @@ impl PocketApp {
                             gv.anim = None;
                             gv.rebuild_display();
                         }
-                        let text = fmt(self.t(T::MoveRejected), &[&self.error_text(code, &message)]);
+                        let text =
+                            fmt(self.t(T::MoveRejected), &[&self.error_text(code, &message)]);
                         self.toast_error(text);
                         let g = game.clone();
-                        self.send_req(Command::GetGame { game_id: g.clone() }, Purpose::OpenGame(g));
+                        self.send_req(
+                            Command::GetGame { game_id: g.clone() },
+                            Purpose::OpenGame(g),
+                        );
                     }
                     Purpose::OpenGame(gid) if code == ErrorCode::NotFound => {
                         self.toast_error(self.t(T::GameNotFound).into());
@@ -897,7 +1104,10 @@ impl PocketApp {
                     self.ui.screen = Screen::Game(id);
                 }
             }
-            (Purpose::OpenGame(_) | Purpose::Move { .. } | Purpose::GameAction(_), Some(Reply::Game { game })) => {
+            (
+                Purpose::OpenGame(_) | Purpose::Move { .. } | Purpose::GameAction(_),
+                Some(Reply::Game { game }),
+            ) => {
                 self.ingest_game(ctx, game, false);
             }
             (Purpose::Join, Some(Reply::Game { game })) => {
@@ -945,7 +1155,12 @@ impl PocketApp {
                 self.ui.name_edit = me.name.clone();
                 self.store.me = Some(me);
                 self.save_settings_now();
-                self.toast(self.t(T::Saved).replace("{0}", "").trim_end_matches([':', ' ']).to_string());
+                self.toast(
+                    self.t(T::Saved)
+                        .replace("{0}", "")
+                        .trim_end_matches([':', ' '])
+                        .to_string(),
+                );
             }
             (Purpose::AddFriend, _) => {
                 self.ui.friend_code.clear();
@@ -968,26 +1183,41 @@ impl PocketApp {
                 self.store.active_loaded = true;
             }
             Event::Game { game } => self.ingest_game(ctx, game, true),
-            Event::RoomJoined { game_id, opponent, .. } => {
+            Event::RoomJoined {
+                game_id, opponent, ..
+            } => {
                 self.notify(ctx, fmt(self.t(T::NotifJoined), &[&opponent.name]), true);
-                let on_lobby_screens = matches!(self.ui.screen, Screen::Home | Screen::Rooms | Screen::CreateRoom);
+                let on_lobby_screens = matches!(
+                    self.ui.screen,
+                    Screen::Home | Screen::Rooms | Screen::CreateRoom
+                );
                 if !self.away() && on_lobby_screens {
                     self.open_game(&game_id);
                 }
                 self.store.history_loaded = false;
             }
             Event::Invited { room } => {
-                self.notify(ctx, fmt(self.t(T::NotifInvite), &[&room.creator.name]), true);
+                self.notify(
+                    ctx,
+                    fmt(self.t(T::NotifInvite), &[&room.creator.name]),
+                    true,
+                );
                 if !self.store.my_rooms.iter().any(|r| r.id == room.id) {
                     self.store.my_rooms.insert(0, room);
                 }
             }
-            Event::InviteDeclined { by, .. } => self.notify(ctx, fmt(self.t(T::NotifInviteDeclined), &[&by.name]), false),
+            Event::InviteDeclined { by, .. } => {
+                self.notify(ctx, fmt(self.t(T::NotifInviteDeclined), &[&by.name]), false)
+            }
             Event::Presence { user_id, online } => self.store.set_presence(&user_id, online),
             Event::Friends { data } => self.store.friends = data,
             Event::FriendRequest { from } => {
                 if from.id != me {
-                    self.notify(ctx, fmt(self.t(T::NotifFriendRequest), &[&from.name]), false);
+                    self.notify(
+                        ctx,
+                        fmt(self.t(T::NotifFriendRequest), &[&from.name]),
+                        false,
+                    );
                 }
             }
         }
@@ -1000,7 +1230,9 @@ impl PocketApp {
         let is_open = self.ui.screen == Screen::Game(id.clone());
         let now = ctx.input(|i| i.time);
         let my_color = game.color_of(&me);
-        let opp_name = my_color.map(|c| game.player(c.opposite()).name.clone()).unwrap_or_default();
+        let opp_name = my_color
+            .map(|c| game.player(c.opposite()).name.clone())
+            .unwrap_or_default();
 
         let (added, old_status, old_draw, old_rematch) = match self.store.games.get_mut(&id) {
             Some(gv) => {
@@ -1012,9 +1244,16 @@ impl PocketApp {
             }
             None => {
                 // Not loaded before: use the summary to detect a new opponent move.
-                let prev_ply = self.store.active.iter().find(|s| s.id == id).map(|s| s.ply as usize);
+                let prev_ply = self
+                    .store
+                    .active
+                    .iter()
+                    .find(|s| s.id == id)
+                    .map(|s| s.ply as usize);
                 let status = game.status;
-                let Some(gv) = GameView::new(game) else { return };
+                let Some(gv) = GameView::new(game) else {
+                    return;
+                };
                 let added = match prev_ply {
                     Some(p) if from_event && gv.game.ply() > p => gv.game.moves()[p..].to_vec(),
                     _ => Vec::new(),
@@ -1028,7 +1267,9 @@ impl PocketApp {
                 (added, GameStatus::Active, None, None)
             }
         };
-        let Some(gv) = self.store.games.get_mut(&id) else { return };
+        let Some(gv) = self.store.games.get_mut(&id) else {
+            return;
+        };
         // Keep the summary list consistent until the server pushes a new one.
         if let Some(s) = self.store.active.iter_mut().find(|s| s.id == id) {
             s.ply = gv.game.ply() as u32;
@@ -1043,9 +1284,20 @@ impl PocketApp {
         {
             let ply = gv.game.ply();
             if is_open && self.settings.animations && added.len() == 1 && gv.view_ply.is_none() {
-                gv.anim = Some(Anim { from: last.from, to: last.to, ply, start: now });
+                gv.anim = Some(Anim {
+                    from: last.from,
+                    to: last.to,
+                    ply,
+                    start: now,
+                });
             }
-            let sfx = if last.check { Sfx::Check } else if last.capture { Sfx::Capture } else { Sfx::Move };
+            let sfx = if last.check {
+                Sfx::Check
+            } else if last.capture {
+                Sfx::Capture
+            } else {
+                Sfx::Move
+            };
             let san = last.san.clone();
             let active = gv.is_active();
             if is_open && !self.away() {
@@ -1054,7 +1306,9 @@ impl PocketApp {
                 self.notify(ctx, fmt(self.t(T::NotifYourMove), &[&opp_name, &san]), true);
             }
         }
-        let Some(gv) = self.store.games.get(&id) else { return };
+        let Some(gv) = self.store.games.get(&id) else {
+            return;
+        };
         let st = gv.state.clone();
         if old_status == GameStatus::Active && st.status == GameStatus::Finished {
             let text = fmt(self.t(T::NotifGameOver), &[&self.result_text(gv)]);
@@ -1096,7 +1350,11 @@ impl SummaryExt for GameSummary {
         }
     }
     fn opponent_of(&self, me: &str) -> &PlayerInfo {
-        if self.white.id == me { &self.black } else { &self.white }
+        if self.white.id == me {
+            &self.black
+        } else {
+            &self.white
+        }
     }
     /// 1 win, 0 draw, -1 loss.
     fn result_for(&self, me: &str) -> Option<i8> {

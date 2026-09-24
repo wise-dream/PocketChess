@@ -24,7 +24,10 @@ mod imp {
 
     impl Player {
         pub fn new() -> Self {
-            Player { sink: None, failed: false }
+            Player {
+                sink: None,
+                failed: false,
+            }
         }
 
         pub fn play(&mut self, sfx: Sfx, volume: f32) {
@@ -44,8 +47,15 @@ mod imp {
                     }
                 }
             }
-            let samples: Vec<f32> = synth(sfx).into_iter().map(|s| s * volume.clamp(0.0, 1.0)).collect();
-            let buf = rodio::buffer::SamplesBuffer::new(NonZero::new(1).unwrap(), NonZero::new(RATE).unwrap(), samples);
+            let samples: Vec<f32> = synth(sfx)
+                .into_iter()
+                .map(|s| s * volume.clamp(0.0, 1.0))
+                .collect();
+            let buf = rodio::buffer::SamplesBuffer::new(
+                NonZero::new(1).unwrap(),
+                NonZero::new(RATE).unwrap(),
+                samples,
+            );
             if let Some(s) = &self.sink {
                 s.mixer().add(buf);
             }
@@ -53,12 +63,18 @@ mod imp {
     }
 
     fn env(t: f32, attack: f32, decay: f32) -> f32 {
-        if t < attack { t / attack } else { (-(t - attack) / decay).exp() }
+        if t < attack {
+            t / attack
+        } else {
+            (-(t - attack) / decay).exp()
+        }
     }
 
     /// Deterministic noise (no RNG needed).
     fn noise(i: usize) -> f32 {
-        let mut x = (i as u32).wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+        let mut x = (i as u32)
+            .wrapping_mul(747_796_405)
+            .wrapping_add(2_891_336_453);
         x = ((x >> ((x >> 28) + 4)) ^ x).wrapping_mul(277_803_737);
         ((x >> 22) ^ x) as f32 / u32::MAX as f32 * 2.0 - 1.0
     }
@@ -87,7 +103,11 @@ mod imp {
     pub fn synth(sfx: Sfx) -> Vec<f32> {
         match sfx {
             Sfx::Move | Sfx::Capture => {
-                let (len, body, amp) = if sfx == Sfx::Move { (0.09, 180.0, 0.55) } else { (0.14, 120.0, 0.8) };
+                let (len, body, amp) = if sfx == Sfx::Move {
+                    (0.09, 180.0, 0.55)
+                } else {
+                    (0.14, 120.0, 0.8)
+                };
                 let n = (len * RATE as f32) as usize;
                 let mut lp = 0.0f32;
                 (0..n)
@@ -103,7 +123,10 @@ mod imp {
             }
             Sfx::Check => tone(&[(660.0, 0.0, 0.25), (880.0, 0.07, 0.25)], 0.4),
             Sfx::Notify => tone(&[(784.0, 0.0, 0.22), (1175.0, 0.09, 0.18)], 0.45),
-            Sfx::GameEnd => tone(&[(523.0, 0.0, 0.2), (659.0, 0.1, 0.18), (784.0, 0.2, 0.18)], 0.7),
+            Sfx::GameEnd => tone(
+                &[(523.0, 0.0, 0.2), (659.0, 0.1, 0.18), (784.0, 0.2, 0.18)],
+                0.7,
+            ),
         }
     }
 }
@@ -132,7 +155,13 @@ impl Default for Player {
 mod tests {
     #[test]
     fn sounds_are_short_and_bounded() {
-        for s in [super::Sfx::Move, super::Sfx::Capture, super::Sfx::Check, super::Sfx::Notify, super::Sfx::GameEnd] {
+        for s in [
+            super::Sfx::Move,
+            super::Sfx::Capture,
+            super::Sfx::Check,
+            super::Sfx::Notify,
+            super::Sfx::GameEnd,
+        ] {
             let v = super::imp::synth(s);
             assert!(!v.is_empty() && v.len() < 44_100);
             assert!(v.iter().all(|x| x.abs() <= 1.0), "{s:?} clips");

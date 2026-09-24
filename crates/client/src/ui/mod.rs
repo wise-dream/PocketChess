@@ -36,7 +36,9 @@ pub enum Chrome {
 
 pub fn chrome_for(mode: ViewMode, size: egui::Vec2, on_game: bool) -> Chrome {
     match mode {
-        ViewMode::Full if size.x >= 600.0 && size.y >= 360.0 => Chrome::Sidebar { wide: size.x >= 940.0 },
+        ViewMode::Full if size.x >= 600.0 && size.y >= 360.0 => Chrome::Sidebar {
+            wide: size.x >= 940.0,
+        },
         ViewMode::Mini if on_game => Chrome::None,
         ViewMode::Compact if on_game => Chrome::GameCompact,
         _ => Chrome::TopBar,
@@ -92,7 +94,11 @@ pub fn root(app: &mut PocketApp, ui: &mut Ui) {
         Chrome::None | Chrome::GameCompact => full,
     };
 
-    let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(content).layout(egui::Layout::top_down(egui::Align::Min)));
+    let mut cui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(content)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
     cui.set_clip_rect(content);
     let screen = app.ui.screen.clone();
     match screen {
@@ -114,23 +120,34 @@ pub fn root(app: &mut PocketApp, ui: &mut Ui) {
 }
 
 /// Scrollable page with a centred column of limited width.
-fn scroll_page(app: &mut PocketApp, ui: &mut Ui, chrome: Chrome, add: impl FnOnce(&mut PocketApp, &mut Ui)) {
-    let pad = if chrome == Chrome::TopBar && ui.available_width() < 420.0 { SP_M } else { SP_L + 4.0 };
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        let avail = ui.available_width();
-        let col = (avail - 2.0 * pad).clamp(200.0, 760.0);
-        let side = ((avail - col) / 2.0).max(pad);
-        ui.add_space(pad);
-        ui.horizontal(|ui| {
-            ui.add_space(side);
-            ui.vertical(|ui| {
-                ui.set_width(col);
-                ui.set_max_width(col);
-                add(app, ui);
-                ui.add_space(pad);
+fn scroll_page(
+    app: &mut PocketApp,
+    ui: &mut Ui,
+    chrome: Chrome,
+    add: impl FnOnce(&mut PocketApp, &mut Ui),
+) {
+    let pad = if chrome == Chrome::TopBar && ui.available_width() < 420.0 {
+        SP_M
+    } else {
+        SP_L + 4.0
+    };
+    egui::ScrollArea::vertical()
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            let avail = ui.available_width();
+            let col = (avail - 2.0 * pad).clamp(200.0, 760.0);
+            let side = ((avail - col) / 2.0).max(pad);
+            ui.add_space(pad);
+            ui.horizontal(|ui| {
+                ui.add_space(side);
+                ui.vertical(|ui| {
+                    ui.set_width(col);
+                    ui.set_max_width(col);
+                    add(app, ui);
+                    ui.add_space(pad);
+                });
             });
         });
-    });
 }
 
 pub fn conn_color(app: &PocketApp, p: &crate::theme::Palette) -> Color32 {
@@ -147,7 +164,10 @@ pub fn conn_text(app: &PocketApp) -> String {
         ConnState::Connecting => app.t(T::ConnConnecting).into(),
         ConnState::Idle => app.t(T::Offline).into(),
         ConnState::Waiting { retry_at, .. } => {
-            let s = retry_at.saturating_duration_since(std::time::Instant::now()).as_secs() + 1;
+            let s = retry_at
+                .saturating_duration_since(std::time::Instant::now())
+                .as_secs()
+                + 1;
             fmt(app.t(T::ConnRetrying), &[&s.to_string()])
         }
     }
@@ -156,31 +176,61 @@ pub fn conn_text(app: &PocketApp) -> String {
 fn sidebar(app: &mut PocketApp, ui: &mut Ui, rect: Rect, wide: bool) {
     let p = palette(ui.ctx());
     ui.painter().rect_filled(rect, 0.0, p.surface);
-    ui.painter().vline(rect.right() - 0.5, rect.y_range(), egui::Stroke::new(1.0, p.border));
-    let mut sui = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(SP_S, SP_M))).layout(egui::Layout::top_down(egui::Align::Min)));
+    ui.painter().vline(
+        rect.right() - 0.5,
+        rect.y_range(),
+        egui::Stroke::new(1.0, p.border),
+    );
+    let mut sui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect.shrink2(vec2(SP_S, SP_M)))
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
     // Brand
     let (brand, _) = sui.allocate_exact_size(vec2(sui.available_width(), 36.0), Sense::hover());
     let icon_c = egui::pos2(brand.left() + 20.0, brand.center().y);
-    sui.painter().rect_filled(Rect::from_center_size(icon_c, vec2(28.0, 28.0)), CornerRadius::same(7), p.accent);
-    sui.painter().text(icon_c, Align2::CENTER_CENTER, ph::HORSE, crate::theme::icon_font(18.0), p.on_accent);
+    sui.painter().rect_filled(
+        Rect::from_center_size(icon_c, vec2(28.0, 28.0)),
+        CornerRadius::same(7),
+        p.accent,
+    );
+    sui.painter().text(
+        icon_c,
+        Align2::CENTER_CENTER,
+        ph::HORSE,
+        crate::theme::icon_font(18.0),
+        p.on_accent,
+    );
     if wide {
-        sui.painter().text(egui::pos2(brand.left() + 42.0, brand.center().y), Align2::LEFT_CENTER, "Pocket Chess", font_bold(FS_BODY + 1.0), p.text);
+        sui.painter().text(
+            egui::pos2(brand.left() + 42.0, brand.center().y),
+            Align2::LEFT_CENTER,
+            "Pocket Chess",
+            font_bold(FS_BODY + 1.0),
+            p.text,
+        );
     }
     sui.add_space(SP_M);
     let current = nav_group(&app.ui.screen);
     let me = app.store.me_id().to_string();
-    let my_turn = app.store.active.iter().filter(|g| crate::app::SummaryExt::color_of_summary(*g, &me) == Some(g.side_to_move())).count();
-    let invites = app.store.invites().len() + app.store.friends.friends.iter().filter(|f| f.state == protocol::FriendState::Incoming).count();
+    let my_turn = app
+        .store
+        .active
+        .iter()
+        .filter(|g| crate::app::SummaryExt::color_of_summary(*g, &me) == Some(g.side_to_move()))
+        .count();
+    let invites = app.store.invites().len()
+        + app
+            .store
+            .friends
+            .friends
+            .iter()
+            .filter(|f| f.state == protocol::FriendState::Incoming)
+            .count();
     for (screen, icon, label) in nav_items() {
         let badge = match screen {
             Screen::Games => my_turn,
-            Screen::Friends | Screen::Home => {
-                if screen == Screen::Friends {
-                    invites
-                } else {
-                    0
-                }
-            }
+            Screen::Friends | Screen::Home if screen == Screen::Friends => invites,
             _ => 0,
         };
         let active = current == screen;
@@ -192,35 +242,71 @@ fn sidebar(app: &mut PocketApp, ui: &mut Ui, rect: Rect, wide: bool) {
         } else {
             Color32::TRANSPARENT
         };
-        sui.painter().rect_filled(r, CornerRadius::same(R_CONTROL), bg);
+        sui.painter()
+            .rect_filled(r, CornerRadius::same(R_CONTROL), bg);
         let fg = if active { p.accent } else { p.muted };
         let ic = egui::pos2(r.left() + 20.0, r.center().y);
-        sui.painter().text(ic, Align2::CENTER_CENTER, icon, crate::theme::icon_font(19.0), if active { p.accent } else { p.text.gamma_multiply(0.85) });
+        sui.painter().text(
+            ic,
+            Align2::CENTER_CENTER,
+            icon,
+            crate::theme::icon_font(19.0),
+            if active {
+                p.accent
+            } else {
+                p.text.gamma_multiply(0.85)
+            },
+        );
         if wide {
             sui.painter().text(
                 egui::pos2(r.left() + 42.0, r.center().y),
                 Align2::LEFT_CENTER,
                 app.t(label),
-                if active { font_bold(FS_BODY) } else { font(FS_BODY) },
+                if active {
+                    font_bold(FS_BODY)
+                } else {
+                    font(FS_BODY)
+                },
                 if active { p.accent } else { p.text },
             );
         }
         let _ = fg;
         if badge > 0 {
-            let c = if wide { egui::pos2(r.right() - 16.0, r.center().y) } else { egui::pos2(r.left() + 30.0, r.top() + 9.0) };
+            let c = if wide {
+                egui::pos2(r.right() - 16.0, r.center().y)
+            } else {
+                egui::pos2(r.left() + 30.0, r.top() + 9.0)
+            };
             sui.painter().circle_filled(c, 8.0, p.accent);
-            sui.painter().text(c, Align2::CENTER_CENTER, badge.min(9).to_string(), font_bold(10.0), p.on_accent);
+            sui.painter().text(
+                c,
+                Align2::CENTER_CENTER,
+                badge.min(9).to_string(),
+                font_bold(10.0),
+                p.on_accent,
+            );
         }
         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-        let resp = if wide { resp } else { resp.on_hover_text(app.t(label)) };
+        let resp = if wide {
+            resp
+        } else {
+            resp.on_hover_text(app.t(label))
+        };
         if resp.clicked() {
             app.nav(screen);
         }
     }
     // Footer: connection + view controls
     let footer_h = if wide { 76.0 } else { 112.0 };
-    let footer = Rect::from_min_max(egui::pos2(rect.left() + SP_S, rect.bottom() - footer_h), egui::pos2(rect.right() - SP_S, rect.bottom() - SP_S));
-    let mut fui = sui.new_child(egui::UiBuilder::new().max_rect(footer).layout(egui::Layout::top_down(egui::Align::Min)));
+    let footer = Rect::from_min_max(
+        egui::pos2(rect.left() + SP_S, rect.bottom() - footer_h),
+        egui::pos2(rect.right() - SP_S, rect.bottom() - SP_S),
+    );
+    let mut fui = sui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(footer)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
     let ctx = ui.ctx().clone();
     if wide {
         fui.horizontal(|ui| {
@@ -242,10 +328,20 @@ fn view_buttons(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
     if widgets::icon_button_sized(ui, ph::ARROWS_IN, app.t(T::ViewCompact), 30.0, false).clicked() {
         app.set_view_mode(ctx, ViewMode::Compact);
     }
-    if widgets::icon_button_sized(ui, ph::PICTURE_IN_PICTURE, app.t(T::ViewMini), 30.0, false).clicked() {
+    if widgets::icon_button_sized(ui, ph::PICTURE_IN_PICTURE, app.t(T::ViewMini), 30.0, false)
+        .clicked()
+    {
         app.set_view_mode(ctx, ViewMode::Mini);
     }
-    if widgets::icon_button_sized(ui, ph::PUSH_PIN, app.t(T::AlwaysOnTop), 30.0, app.settings.always_on_top).clicked() {
+    if widgets::icon_button_sized(
+        ui,
+        ph::PUSH_PIN,
+        app.t(T::AlwaysOnTop),
+        30.0,
+        app.settings.always_on_top,
+    )
+    .clicked()
+    {
         app.toggle_on_top();
     }
 }
@@ -254,7 +350,15 @@ fn view_buttons_vertical(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) 
     if widgets::icon_button_sized(ui, ph::ARROWS_IN, app.t(T::ViewCompact), 30.0, false).clicked() {
         app.set_view_mode(ctx, ViewMode::Compact);
     }
-    if widgets::icon_button_sized(ui, ph::PUSH_PIN, app.t(T::AlwaysOnTop), 30.0, app.settings.always_on_top).clicked() {
+    if widgets::icon_button_sized(
+        ui,
+        ph::PUSH_PIN,
+        app.t(T::AlwaysOnTop),
+        30.0,
+        app.settings.always_on_top,
+    )
+    .clicked()
+    {
         app.toggle_on_top();
     }
 }
@@ -264,24 +368,50 @@ fn top_bar(app: &mut PocketApp, ui: &mut Ui, rect: Rect) {
     let p = palette(ui.ctx());
     let ctx = ui.ctx().clone();
     ui.painter().rect_filled(rect, 0.0, p.surface);
-    ui.painter().hline(rect.x_range(), rect.bottom() - 0.5, egui::Stroke::new(1.0, p.border));
-    let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(6.0, 4.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom() - 0.5,
+        egui::Stroke::new(1.0, p.border),
+    );
+    let mut bui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect.shrink2(vec2(6.0, 4.0)))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
     let can_back = app.ui.screen != Screen::Home;
     if can_back {
-        if widgets::icon_button_sized(&mut bui, ph::CARET_LEFT, app.t(T::Back), 30.0, false).clicked() {
+        if widgets::icon_button_sized(&mut bui, ph::CARET_LEFT, app.t(T::Back), 30.0, false)
+            .clicked()
+        {
             app.back();
         }
     } else {
         let (r, _) = bui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-        bui.painter().rect_filled(Rect::from_center_size(r.center(), vec2(24.0, 24.0)), CornerRadius::same(6), p.accent);
-        bui.painter().text(r.center(), Align2::CENTER_CENTER, ph::HORSE, crate::theme::icon_font(15.0), p.on_accent);
+        bui.painter().rect_filled(
+            Rect::from_center_size(r.center(), vec2(24.0, 24.0)),
+            CornerRadius::same(6),
+            p.accent,
+        );
+        bui.painter().text(
+            r.center(),
+            Align2::CENTER_CENTER,
+            ph::HORSE,
+            crate::theme::icon_font(15.0),
+            p.on_accent,
+        );
     }
     let title = screen_title(app);
     let right_w = 30.0 * 2.0 + SP_S * 2.0 + 10.0;
     let avail = (bui.available_width() - right_w).max(20.0);
     let text = widgets::elide(&bui, &title, font_bold(FS_BODY), avail);
     let (tr_, _) = bui.allocate_exact_size(vec2(avail, 30.0), Sense::hover());
-    bui.painter().text(egui::pos2(tr_.left() + 4.0, tr_.center().y), Align2::LEFT_CENTER, text, font_bold(FS_BODY), p.text);
+    bui.painter().text(
+        egui::pos2(tr_.left() + 4.0, tr_.center().y),
+        Align2::LEFT_CENTER,
+        text,
+        font_bold(FS_BODY),
+        p.text,
+    );
     bui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let resp = widgets::icon_button_sized(ui, ph::LIST, "", 30.0, false);
         egui::Popup::menu(&resp).width(220.0).show(|ui| {
@@ -304,8 +434,18 @@ fn screen_title(app: &PocketApp) -> String {
         Screen::Game(id) => match app.store.games.get(id) {
             // Players are shown right below; the title carries game details instead.
             Some(gv) => {
-                let tc = gv.state.time.map(|t| t.label()).unwrap_or_else(|| "∞".into());
-                format!("{tc} · {}", fmt(app.t(T::MoveNumber), &[&(gv.display.ply() / 2 + 1).to_string()]))
+                let tc = gv
+                    .state
+                    .time
+                    .map(|t| t.label())
+                    .unwrap_or_else(|| "∞".into());
+                format!(
+                    "{tc} · {}",
+                    fmt(
+                        app.t(T::MoveNumber),
+                        &[&(gv.display.ply() / 2 + 1).to_string()]
+                    )
+                )
             }
             None => app.t(T::Loading).into(),
         },
@@ -314,17 +454,38 @@ fn screen_title(app: &PocketApp) -> String {
 
 pub fn menu_item(ui: &mut Ui, icon: &str, text: &str, active: bool) -> bool {
     let p = palette(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width().max(180.0), 30.0), Sense::click());
+    let (r, resp) =
+        ui.allocate_exact_size(vec2(ui.available_width().max(180.0), 30.0), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(r, CornerRadius::same(R_CONTROL), p.surface_alt);
+        ui.painter()
+            .rect_filled(r, CornerRadius::same(R_CONTROL), p.surface_alt);
     }
     let fg = if active { p.accent } else { p.text };
-    ui.painter().text(egui::pos2(r.left() + 16.0, r.center().y), Align2::CENTER_CENTER, icon, crate::theme::icon_font(16.0), fg);
-    ui.painter().text(egui::pos2(r.left() + 34.0, r.center().y), Align2::LEFT_CENTER, text, font(FS_BODY), fg);
+    ui.painter().text(
+        egui::pos2(r.left() + 16.0, r.center().y),
+        Align2::CENTER_CENTER,
+        icon,
+        crate::theme::icon_font(16.0),
+        fg,
+    );
+    ui.painter().text(
+        egui::pos2(r.left() + 34.0, r.center().y),
+        Align2::LEFT_CENTER,
+        text,
+        font(FS_BODY),
+        fg,
+    );
     if active {
-        ui.painter().text(egui::pos2(r.right() - 10.0, r.center().y), Align2::RIGHT_CENTER, ph::CHECK, crate::theme::icon_font(14.0), p.accent);
+        ui.painter().text(
+            egui::pos2(r.right() - 10.0, r.center().y),
+            Align2::RIGHT_CENTER,
+            ph::CHECK,
+            crate::theme::icon_font(14.0),
+            p.accent,
+        );
     }
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }
 
 pub fn main_menu(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
@@ -345,15 +506,30 @@ pub fn view_menu_items(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
         app.set_view_mode(ctx, ViewMode::Full);
         ui.close();
     }
-    if menu_item(ui, ph::ARROWS_IN, app.t(T::ViewCompact), m == ViewMode::Compact) {
+    if menu_item(
+        ui,
+        ph::ARROWS_IN,
+        app.t(T::ViewCompact),
+        m == ViewMode::Compact,
+    ) {
         app.set_view_mode(ctx, ViewMode::Compact);
         ui.close();
     }
-    if menu_item(ui, ph::PICTURE_IN_PICTURE, app.t(T::ViewMini), m == ViewMode::Mini) {
+    if menu_item(
+        ui,
+        ph::PICTURE_IN_PICTURE,
+        app.t(T::ViewMini),
+        m == ViewMode::Mini,
+    ) {
         app.set_view_mode(ctx, ViewMode::Mini);
         ui.close();
     }
-    if menu_item(ui, ph::PUSH_PIN, app.t(T::AlwaysOnTop), app.settings.always_on_top) {
+    if menu_item(
+        ui,
+        ph::PUSH_PIN,
+        app.t(T::AlwaysOnTop),
+        app.settings.always_on_top,
+    ) {
         app.toggle_on_top();
         ui.close();
     }
@@ -369,7 +545,16 @@ fn dialogs(app: &mut PocketApp, ui: &mut Ui) {
             widgets::title(ui, app.t(T::ConfirmResign));
             ui.add_space(SP_M);
             ui.horizontal(|ui| {
-                if widgets::button_ex(ui, widgets::Kind::Danger, Some(ph::FLAG), app.t(T::Resign), None, true).clicked() {
+                if widgets::button_ex(
+                    ui,
+                    widgets::Kind::Danger,
+                    Some(ph::FLAG),
+                    app.t(T::Resign),
+                    None,
+                    true,
+                )
+                .clicked()
+                {
                     resign = true;
                 }
                 if widgets::secondary(ui, app.t(T::Cancel)).clicked() {
@@ -381,7 +566,12 @@ fn dialogs(app: &mut PocketApp, ui: &mut Ui) {
             close = true;
         }
         if resign {
-            app.game_cmd(&gid, protocol::Command::Resign { game_id: gid.clone() });
+            app.game_cmd(
+                &gid,
+                protocol::Command::Resign {
+                    game_id: gid.clone(),
+                },
+            );
             close = true;
         }
         if close {
@@ -398,7 +588,16 @@ fn dialogs(app: &mut PocketApp, ui: &mut Ui) {
             widgets::muted(ui, app.t(T::SignOutWarn));
             ui.add_space(SP_M);
             ui.horizontal(|ui| {
-                if widgets::button_ex(ui, widgets::Kind::Danger, None, app.t(T::SignOut), None, true).clicked() {
+                if widgets::button_ex(
+                    ui,
+                    widgets::Kind::Danger,
+                    None,
+                    app.t(T::SignOut),
+                    None,
+                    true,
+                )
+                .clicked()
+                {
                     go = true;
                 }
                 if widgets::secondary(ui, app.t(T::Cancel)).clicked() {
@@ -428,20 +627,45 @@ fn toasts(app: &mut PocketApp, ui: &mut Ui) {
     let screen = ctx.content_rect();
     let max_w = (screen.width() - 24.0).min(420.0);
     let mut y = screen.bottom() - 16.0;
-    let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("toasts")));
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Tooltip,
+        egui::Id::unique("toasts"),
+    ));
     for t in app.toasts.iter().rev() {
         let galley = painter.layout(t.text.clone(), font(FS_SMALL + 1.0), p.text, max_w - 40.0);
         let size = galley.size() + vec2(40.0, 18.0);
-        let rect = Rect::from_min_size(egui::pos2(screen.center().x - size.x / 2.0, y - size.y), size);
-        painter.rect_filled(rect.translate(vec2(0.0, 2.0)), CornerRadius::same(8), Color32::from_black_alpha(40));
+        let rect = Rect::from_min_size(
+            egui::pos2(screen.center().x - size.x / 2.0, y - size.y),
+            size,
+        );
+        painter.rect_filled(
+            rect.translate(vec2(0.0, 2.0)),
+            CornerRadius::same(8),
+            Color32::from_black_alpha(40),
+        );
         painter.rect_filled(rect, CornerRadius::same(8), p.surface);
-        painter.rect_stroke(rect, CornerRadius::same(8), egui::Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+        painter.rect_stroke(
+            rect,
+            CornerRadius::same(8),
+            egui::Stroke::new(1.0, p.border),
+            egui::StrokeKind::Inside,
+        );
         let (icon, c) = match t.kind {
             ToastKind::Info => (ph::INFO, p.accent),
             ToastKind::Error => (ph::WARNING_CIRCLE, p.danger),
         };
-        painter.text(egui::pos2(rect.left() + 16.0, rect.center().y), Align2::CENTER_CENTER, icon, crate::theme::icon_font(16.0), c);
-        painter.galley(egui::pos2(rect.left() + 30.0, rect.top() + 9.0), galley, p.text);
+        painter.text(
+            egui::pos2(rect.left() + 16.0, rect.center().y),
+            Align2::CENTER_CENTER,
+            icon,
+            crate::theme::icon_font(16.0),
+            c,
+        );
+        painter.galley(
+            egui::pos2(rect.left() + 30.0, rect.top() + 9.0),
+            galley,
+            p.text,
+        );
         y = rect.top() - 8.0;
     }
 }
@@ -449,8 +673,14 @@ fn toasts(app: &mut PocketApp, ui: &mut Ui) {
 /// Small rounded "chip" used for time controls and filters. Returns clicked.
 pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> bool {
     let p = palette(ui.ctx());
-    let f = if selected { font_bold(FS_SMALL + 1.0) } else { font(FS_SMALL + 1.0) };
-    let g = ui.painter().layout_no_wrap(text.to_string(), f.clone(), p.text);
+    let f = if selected {
+        font_bold(FS_SMALL + 1.0)
+    } else {
+        font(FS_SMALL + 1.0)
+    };
+    let g = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), f.clone(), p.text);
     let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 20.0, 30.0), Sense::click());
     let (bg, fg) = if selected {
         (p.accent, p.on_accent)
@@ -460,6 +690,8 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> bool {
         (p.surface_alt, p.text)
     };
     ui.painter().rect_filled(r, CornerRadius::same(15), bg);
-    ui.painter().text(r.center(), Align2::CENTER_CENTER, text, f, fg);
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+    ui.painter()
+        .text(r.center(), Align2::CENTER_CENTER, text, f, fg);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }

@@ -23,7 +23,10 @@ pub enum ConnState {
     Connecting,
     Connected,
     /// Disconnected; next attempt at `retry_at`.
-    Waiting { retry_at: Instant, error: String },
+    Waiting {
+        retry_at: Instant,
+        error: String,
+    },
 }
 
 #[derive(Debug)]
@@ -36,7 +39,11 @@ pub enum NetEvent {
 
 #[derive(Debug)]
 pub enum NetCmd {
-    Connect { url: String, key: Option<String>, name: String },
+    Connect {
+        url: String,
+        key: Option<String>,
+        name: String,
+    },
     Disconnect,
     RetryNow,
     Send(ClientMsg),
@@ -54,8 +61,17 @@ impl Net {
         std::thread::Builder::new()
             .name("pocket-net".into())
             .spawn(move || {
-                let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("tokio runtime");
-                rt.block_on(worker(cmd_rx, Emitter { tx: ev_tx, wake: Box::new(wake) }));
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .expect("tokio runtime");
+                rt.block_on(worker(
+                    cmd_rx,
+                    Emitter {
+                        tx: ev_tx,
+                        wake: Box::new(wake),
+                    },
+                ));
             })
             .expect("spawn network thread");
         Net { tx, rx }
@@ -158,8 +174,16 @@ async fn worker(mut cmds: mpsc::UnboundedReceiver<NetCmd>, em: Emitter) {
     }
 }
 
-async fn session(t: &mut Target, cmds: &mut mpsc::UnboundedReceiver<NetCmd>, em: &Emitter) -> Outcome {
-    let connect = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(t.url.as_str())).await;
+async fn session(
+    t: &mut Target,
+    cmds: &mut mpsc::UnboundedReceiver<NetCmd>,
+    em: &Emitter,
+) -> Outcome {
+    let connect = tokio::time::timeout(
+        CONNECT_TIMEOUT,
+        tokio_tungstenite::connect_async(t.url.as_str()),
+    )
+    .await;
     let mut ws = match connect {
         Ok(Ok((ws, _))) => ws,
         Ok(Err(e)) => return Outcome::Retry(e.to_string()),
@@ -171,7 +195,10 @@ async fn session(t: &mut Target, cmds: &mut mpsc::UnboundedReceiver<NetCmd>, em:
         name: Some(t.name.clone()),
         client_version: env!("CARGO_PKG_VERSION").into(),
     };
-    if let Err(e) = ws.send(Message::text(serde_json::to_string(&hello).unwrap())).await {
+    if let Err(e) = ws
+        .send(Message::text(serde_json::to_string(&hello).unwrap()))
+        .await
+    {
         return Outcome::Retry(e.to_string());
     }
     // First message must be Welcome or Fatal.
@@ -196,7 +223,10 @@ async fn session(t: &mut Target, cmds: &mut mpsc::UnboundedReceiver<NetCmd>, em:
             em.emit(NetEvent::Welcome { me, new_key });
         }
         ServerMsg::Fatal { code, message } => {
-            em.emit(NetEvent::Fatal { code, message: message.clone() });
+            em.emit(NetEvent::Fatal {
+                code,
+                message: message.clone(),
+            });
             return match code {
                 ErrorCode::RateLimited | ErrorCode::Internal => Outcome::Retry(message),
                 _ => Outcome::Stop,

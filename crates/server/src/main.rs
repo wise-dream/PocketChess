@@ -3,7 +3,9 @@ use tracing_subscriber::EnvFilter;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
@@ -23,7 +25,8 @@ async fn main() -> anyhow::Result<()> {
         let port = cfg.bind.port();
         let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        s.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n").await?;
+        s.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n")
+            .await?;
         let mut buf = String::new();
         s.read_to_string(&mut buf).await?;
         if buf.starts_with("HTTP/1.0 200") || buf.starts_with("HTTP/1.1 200") {

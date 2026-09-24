@@ -14,7 +14,11 @@ pub enum Lang {
 impl Lang {
     pub fn detect() -> Lang {
         let loc = sys_locale::get_locale().unwrap_or_default().to_lowercase();
-        if loc.starts_with("ru") || loc.starts_with("be") || loc.starts_with("uk") || loc.starts_with("kk") {
+        if loc.starts_with("ru")
+            || loc.starts_with("be")
+            || loc.starts_with("uk")
+            || loc.starts_with("kk")
+        {
             Lang::Ru
         } else {
             Lang::En
@@ -306,7 +310,11 @@ mod tests {
             assert!(!en.is_empty() && !ru.is_empty(), "{k:?}");
             for i in 0..3 {
                 let p = format!("{{{i}}}");
-                assert_eq!(en.contains(&p), ru.contains(&p), "placeholder {p} mismatch in {k:?}");
+                assert_eq!(
+                    en.contains(&p),
+                    ru.contains(&p),
+                    "placeholder {p} mismatch in {k:?}"
+                );
             }
         }
         assert_eq!(fmt("{0} vs {1}", &["a", "b"]), "a vs b");

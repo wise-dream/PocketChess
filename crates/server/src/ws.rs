@@ -88,10 +88,12 @@ pub async fn ws_handler(
     if !app.limits.lock().unwrap().acquire(ip) {
         return (StatusCode::TOO_MANY_REQUESTS, "too many connections").into_response();
     }
-    ws.max_message_size(MAX_FRAME_BYTES).max_frame_size(MAX_FRAME_BYTES).on_upgrade(move |socket| async move {
-        session(app.clone(), socket, ip).await;
-        app.limits.lock().unwrap().release(ip);
-    })
+    ws.max_message_size(MAX_FRAME_BYTES)
+        .max_frame_size(MAX_FRAME_BYTES)
+        .on_upgrade(move |socket| async move {
+            session(app.clone(), socket, ip).await;
+            app.limits.lock().unwrap().release(ip);
+        })
 }
 
 fn text(msg: &ServerMsg) -> Message {
@@ -106,9 +108,18 @@ async fn session(app: AppState, socket: WebSocket, ip: IpAddr) {
         Ok(Some(Ok(Message::Text(t)))) => serde_json::from_str::<ClientMsg>(t.as_str()).ok(),
         _ => None,
     };
-    let Some(ClientMsg::Hello { protocol, key, name, client_version }) = hello else {
+    let Some(ClientMsg::Hello {
+        protocol,
+        key,
+        name,
+        client_version,
+    }) = hello
+    else {
         let _ = sink
-            .send(text(&ServerMsg::Fatal { code: ErrorCode::BadRequest, message: "expected hello".into() }))
+            .send(text(&ServerMsg::Fatal {
+                code: ErrorCode::BadRequest,
+                message: "expected hello".into(),
+            }))
             .await;
         return;
     };
@@ -126,14 +137,20 @@ async fn session(app: AppState, socket: WebSocket, ip: IpAddr) {
         match key {
             Some(k) => match core.user_by_key(&k).await? {
                 Some(me) => Ok((me, None)),
-                None => Err(ApiError::new(ErrorCode::Unauthorized, "unknown account key")),
+                None => Err(ApiError::new(
+                    ErrorCode::Unauthorized,
+                    "unknown account key",
+                )),
             },
             None => {
                 let Some(name) = name.as_deref().and_then(clean_name) else {
                     return Err(ApiError::new(ErrorCode::BadRequest, "invalid name"));
                 };
                 if !app.limits.lock().unwrap().may_create_account(ip) {
-                    return Err(ApiError::new(ErrorCode::RateLimited, "too many new accounts from this address"));
+                    return Err(ApiError::new(
+                        ErrorCode::RateLimited,
+                        "too many new accounts from this address",
+                    ));
                 }
                 let (me, key) = core.create_user(&name).await?;
                 tracing::info!(user = me.id, "account created");
@@ -145,7 +162,12 @@ async fn session(app: AppState, socket: WebSocket, ip: IpAddr) {
     let (me, new_key) = match auth {
         Ok(v) => v,
         Err(e) => {
-            let _ = sink.send(text(&ServerMsg::Fatal { code: e.code, message: e.message })).await;
+            let _ = sink
+                .send(text(&ServerMsg::Fatal {
+                    code: e.code,
+                    message: e.message,
+                }))
+                .await;
             return;
         }
     };
@@ -216,7 +238,10 @@ async fn session(app: AppState, socket: WebSocket, ip: IpAddr) {
                     }
                     Some(ServerMsg::Resp {
                         id,
-                        result: Response::Err { code: ErrorCode::RateLimited, message: "slow down".into() },
+                        result: Response::Err {
+                            code: ErrorCode::RateLimited,
+                            message: "slow down".into(),
+                        },
                     })
                 } else {
                     let result = {
@@ -227,7 +252,10 @@ async fn session(app: AppState, socket: WebSocket, ip: IpAddr) {
                         id,
                         result: match result {
                             Ok(data) => Response::Ok { data },
-                            Err(e) => Response::Err { code: e.code, message: e.message },
+                            Err(e) => Response::Err {
+                                code: e.code,
+                                message: e.message,
+                            },
                         },
                     })
                 }
@@ -241,7 +269,10 @@ async fn session(app: AppState, socket: WebSocket, ip: IpAddr) {
             }
         };
         if let Some(r) = reply
-            && tx.send(serde_json::to_string(&r).unwrap().into()).await.is_err()
+            && tx
+                .send(serde_json::to_string(&r).unwrap().into())
+                .await
+                .is_err()
         {
             break;
         }

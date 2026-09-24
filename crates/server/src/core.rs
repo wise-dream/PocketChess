@@ -25,7 +25,10 @@ pub struct ApiError {
 
 impl ApiError {
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        ApiError { code, message: message.into() }
+        ApiError {
+            code,
+            message: message.into(),
+        }
     }
 }
 
@@ -128,7 +131,10 @@ impl LiveGame {
         }
     }
     fn running(&self) -> Option<Color> {
-        if self.row.status == GameStatus::Active && self.row.tc.is_some() && self.row.turn_started_at.is_some() {
+        if self.row.status == GameStatus::Active
+            && self.row.tc.is_some()
+            && self.row.turn_started_at.is_some()
+        {
             Some(self.game.side_to_move())
         } else {
             None
@@ -162,7 +168,9 @@ impl LiveGame {
     }
     /// If the side to move has run out of time, ends the game. Returns true if it did.
     fn check_flag(&mut self, now: i64) -> bool {
-        let Some(c) = self.running() else { return false };
+        let Some(c) = self.running() else {
+            return false;
+        };
         if self.remaining(c, now) != Some(0) {
             return false;
         }
@@ -170,7 +178,11 @@ impl LiveGame {
         if self.game.can_mate(winner) {
             self.finish(GameResult::win_for(winner), EndReason::Timeout, now);
         } else {
-            self.finish(GameResult::Draw, EndReason::TimeoutInsufficientMaterial, now);
+            self.finish(
+                GameResult::Draw,
+                EndReason::TimeoutInsufficientMaterial,
+                now,
+            );
         }
         true
     }
@@ -192,10 +204,21 @@ fn row_to_game(r: &SqliteRow) -> Result<GameRow, sqlx::Error> {
         id: r.try_get("id")?,
         white_id: r.try_get("white_id")?,
         black_id: r.try_get("black_id")?,
-        tc: initial.map(|i| TimeControl { initial_ms: i as u64, increment_ms: inc.unwrap_or(0) as u64 }),
-        status: if status == "active" { GameStatus::Active } else { GameStatus::Finished },
-        result: r.try_get::<Option<String>, _>("result")?.and_then(|s| GameResult::parse_pgn(&s)),
-        reason: r.try_get::<Option<String>, _>("reason")?.and_then(|s| EndReason::parse(&s)),
+        tc: initial.map(|i| TimeControl {
+            initial_ms: i as u64,
+            increment_ms: inc.unwrap_or(0) as u64,
+        }),
+        status: if status == "active" {
+            GameStatus::Active
+        } else {
+            GameStatus::Finished
+        },
+        result: r
+            .try_get::<Option<String>, _>("result")?
+            .and_then(|s| GameResult::parse_pgn(&s)),
+        reason: r
+            .try_get::<Option<String>, _>("reason")?
+            .and_then(|s| EndReason::parse(&s)),
         white_ms: r.try_get("white_ms")?,
         black_ms: r.try_get("black_ms")?,
         turn_started_at: r.try_get("turn_started_at")?,
@@ -238,7 +261,11 @@ async fn update_game(tx: &mut sqlx::SqliteConnection, g: &GameRow) -> Result<(),
             version = ?, updated_at = ?, ended_at = ?
          WHERE id = ?",
     )
-    .bind(if g.status == GameStatus::Active { "active" } else { "finished" })
+    .bind(if g.status == GameStatus::Active {
+        "active"
+    } else {
+        "finished"
+    })
     .bind(g.result.map(|r| r.pgn()))
     .bind(g.reason.map(|r| r.as_str()))
     .bind(g.white_ms)
@@ -268,8 +295,16 @@ pub struct Core {
 impl Core {
     /// Loads all active games from the database.
     pub async fn load(db: SqlitePool) -> anyhow::Result<Core> {
-        let mut core = Core { db, conns: HashMap::new(), games: HashMap::new(), names: HashMap::new(), next_conn: 1 };
-        let rows = sqlx::query("SELECT * FROM games WHERE status = 'active'").fetch_all(&core.db).await?;
+        let mut core = Core {
+            db,
+            conns: HashMap::new(),
+            games: HashMap::new(),
+            names: HashMap::new(),
+            next_conn: 1,
+        };
+        let rows = sqlx::query("SELECT * FROM games WHERE status = 'active'")
+            .fetch_all(&core.db)
+            .await?;
         let now = now_ms();
         for r in rows {
             let mut row = row_to_game(&r)?;
@@ -299,10 +334,16 @@ impl Core {
         let mut cmd_ids = HashMap::new();
         for (i, m) in moves.iter().enumerate() {
             let uci: String = m.try_get("uci")?;
-            game.play_uci(&uci).map_err(|e| anyhow::anyhow!("corrupt game {}: move {uci}: {e}", row.id))?;
+            game.play_uci(&uci)
+                .map_err(|e| anyhow::anyhow!("corrupt game {}: move {uci}: {e}", row.id))?;
             cmd_ids.insert(m.try_get::<String, _>("cmd_id")?, i);
         }
-        Ok(LiveGame { row, game, cmd_ids, last_draw_offer: [None, None] })
+        Ok(LiveGame {
+            row,
+            game,
+            cmd_ids,
+            last_draw_offer: [None, None],
+        })
     }
 
     // ------------------------------------------------------------------ connections
@@ -312,7 +353,11 @@ impl Core {
         self.next_conn += 1;
         let list = self.conns.entry(user.to_string()).or_default();
         let first = list.is_empty();
-        list.push(Conn { id, tx, lobby: false });
+        list.push(Conn {
+            id,
+            tx,
+            lobby: false,
+        });
         (id, first)
     }
 
@@ -345,7 +390,11 @@ impl Core {
     }
 
     pub fn send_conn(&self, user: &str, conn: u64, msg: &ServerMsg) {
-        if let Some(c) = self.conns.get(user).and_then(|l| l.iter().find(|c| c.id == conn)) {
+        if let Some(c) = self
+            .conns
+            .get(user)
+            .and_then(|l| l.iter().find(|c| c.id == conn))
+        {
             let text: Arc<str> = serde_json::to_string(msg).expect("serialize").into();
             let _ = c.tx.try_send(text);
         }
@@ -377,7 +426,14 @@ impl Core {
             match res {
                 Ok(_) => {
                     self.names.insert(id.clone(), name.to_string());
-                    return Ok((Me { id, name: name.to_string(), friend_code: code }, key));
+                    return Ok((
+                        Me {
+                            id,
+                            name: name.to_string(),
+                            friend_code: code,
+                        },
+                        key,
+                    ));
                 }
                 Err(sqlx::Error::Database(e)) if e.is_unique_violation() => continue,
                 Err(e) => return Err(e.into()),
@@ -393,7 +449,11 @@ impl Core {
             .await?;
         Ok(match row {
             Some(r) => {
-                let me = Me { id: r.try_get("id")?, name: r.try_get("name")?, friend_code: r.try_get("friend_code")? };
+                let me = Me {
+                    id: r.try_get("id")?,
+                    name: r.try_get("name")?,
+                    friend_code: r.try_get("friend_code")?,
+                };
                 self.names.insert(me.id.clone(), me.name.clone());
                 Some(me)
             }
@@ -402,8 +462,15 @@ impl Core {
     }
 
     async fn me(&self, user: &str) -> ApiResult<Me> {
-        let r = sqlx::query("SELECT id, name, friend_code FROM users WHERE id = ?").bind(user).fetch_one(&self.db).await?;
-        Ok(Me { id: r.try_get("id")?, name: r.try_get("name")?, friend_code: r.try_get("friend_code")? })
+        let r = sqlx::query("SELECT id, name, friend_code FROM users WHERE id = ?")
+            .bind(user)
+            .fetch_one(&self.db)
+            .await?;
+        Ok(Me {
+            id: r.try_get("id")?,
+            name: r.try_get("name")?,
+            friend_code: r.try_get("friend_code")?,
+        })
     }
 
     async fn name_of(&mut self, user: &str) -> ApiResult<String> {
@@ -421,26 +488,38 @@ impl Core {
     }
 
     async fn user_info(&mut self, user: &str) -> ApiResult<UserInfo> {
-        Ok(UserInfo { id: user.to_string(), name: self.name_of(user).await? })
+        Ok(UserInfo {
+            id: user.to_string(),
+            name: self.name_of(user).await?,
+        })
     }
 
     async fn player_info(&mut self, user: &str) -> ApiResult<PlayerInfo> {
-        Ok(PlayerInfo { id: user.to_string(), name: self.name_of(user).await?, online: self.is_online(user) })
+        Ok(PlayerInfo {
+            id: user.to_string(),
+            name: self.name_of(user).await?,
+            online: self.is_online(user),
+        })
     }
 
     pub async fn touch_user(&self, user: &str) {
-        let _ = sqlx::query("UPDATE users SET last_seen_at = ? WHERE id = ?").bind(now_ms()).bind(user).execute(&self.db).await;
+        let _ = sqlx::query("UPDATE users SET last_seen_at = ? WHERE id = ?")
+            .bind(now_ms())
+            .bind(user)
+            .execute(&self.db)
+            .await;
     }
 
     /// Users who care about `user`'s presence: friends and opponents in active games.
     async fn presence_audience(&self, user: &str) -> ApiResult<HashSet<String>> {
-        let mut out: HashSet<String> = sqlx::query("SELECT friend_id FROM friends WHERE user_id = ?")
-            .bind(user)
-            .fetch_all(&self.db)
-            .await?
-            .into_iter()
-            .map(|r| r.get::<String, _>("friend_id"))
-            .collect();
+        let mut out: HashSet<String> =
+            sqlx::query("SELECT friend_id FROM friends WHERE user_id = ?")
+                .bind(user)
+                .fetch_all(&self.db)
+                .await?
+                .into_iter()
+                .map(|r| r.get::<String, _>("friend_id"))
+                .collect();
         for g in self.games.values() {
             if let Some(c) = g.row.color_of(user) {
                 out.insert(g.row.player_id(c.opposite()).to_string());
@@ -453,7 +532,10 @@ impl Core {
     pub async fn broadcast_presence(&self, user: &str, online: bool) {
         match self.presence_audience(user).await {
             Ok(aud) => {
-                let msg = ServerMsg::event(Event::Presence { user_id: user.to_string(), online });
+                let msg = ServerMsg::event(Event::Presence {
+                    user_id: user.to_string(),
+                    online,
+                });
                 for u in aud {
                     self.send(&u, &msg);
                 }
@@ -475,21 +557,42 @@ impl Core {
 
     // ------------------------------------------------------------------ dispatch
 
-    pub async fn handle(&mut self, user: &str, conn: u64, cmd: Command) -> ApiResult<Option<Reply>> {
+    pub async fn handle(
+        &mut self,
+        user: &str,
+        conn: u64,
+        cmd: Command,
+    ) -> ApiResult<Option<Reply>> {
         match cmd {
             Command::SetName { name } => {
-                let Some(name) = clean_name(&name) else { return err(ErrorCode::BadRequest, "invalid name") };
-                sqlx::query("UPDATE users SET name = ? WHERE id = ?").bind(&name).bind(user).execute(&self.db).await?;
+                let Some(name) = clean_name(&name) else {
+                    return err(ErrorCode::BadRequest, "invalid name");
+                };
+                sqlx::query("UPDATE users SET name = ? WHERE id = ?")
+                    .bind(&name)
+                    .bind(user)
+                    .execute(&self.db)
+                    .await?;
                 self.names.insert(user.to_string(), name);
-                Ok(Some(Reply::Me { me: self.me(user).await? }))
+                Ok(Some(Reply::Me {
+                    me: self.me(user).await?,
+                }))
             }
             Command::RotateKey => {
                 let key = new_account_key();
-                sqlx::query("UPDATE users SET key_hash = ? WHERE id = ?").bind(hash_key(&key)).bind(user).execute(&self.db).await?;
+                sqlx::query("UPDATE users SET key_hash = ? WHERE id = ?")
+                    .bind(hash_key(&key))
+                    .bind(user)
+                    .execute(&self.db)
+                    .await?;
                 Ok(Some(Reply::Key { key }))
             }
             Command::WatchLobby { on } => {
-                if let Some(c) = self.conns.get_mut(user).and_then(|l| l.iter_mut().find(|c| c.id == conn)) {
+                if let Some(c) = self
+                    .conns
+                    .get_mut(user)
+                    .and_then(|l| l.iter_mut().find(|c| c.id == conn))
+                {
                     c.lobby = on;
                 }
                 if on {
@@ -498,28 +601,61 @@ impl Core {
                 }
                 Ok(None)
             }
-            Command::CreateRoom { settings } => self.create_room(user, settings, None).await.map(|room| Some(Reply::Room { room })),
-            Command::JoinRoom { room_id } => self.join_room(user, RoomKey::Id(room_id)).await.map(|game| Some(Reply::Game { game })),
-            Command::JoinByCode { code } => self.join_room(user, RoomKey::Code(normalize_code(&code))).await.map(|game| Some(Reply::Game { game })),
+            Command::CreateRoom { settings } => self
+                .create_room(user, settings, None)
+                .await
+                .map(|room| Some(Reply::Room { room })),
+            Command::JoinRoom { room_id } => self
+                .join_room(user, RoomKey::Id(room_id))
+                .await
+                .map(|game| Some(Reply::Game { game })),
+            Command::JoinByCode { code } => self
+                .join_room(user, RoomKey::Code(normalize_code(&code)))
+                .await
+                .map(|game| Some(Reply::Game { game })),
             Command::CancelRoom { room_id } => self.cancel_room(user, &room_id).await.map(|_| None),
-            Command::DeclineInvite { room_id } => self.decline_invite(user, &room_id).await.map(|_| None),
-            Command::GetGame { game_id } => self.get_game(user, &game_id).await.map(|game| Some(Reply::Game { game })),
-            Command::Move { game_id, ply, uci, cmd_id } => {
-                self.make_move(user, &game_id, ply, &uci, &cmd_id).await.map(|game| Some(Reply::Game { game }))
+            Command::DeclineInvite { room_id } => {
+                self.decline_invite(user, &room_id).await.map(|_| None)
             }
+            Command::GetGame { game_id } => self
+                .get_game(user, &game_id)
+                .await
+                .map(|game| Some(Reply::Game { game })),
+            Command::Move {
+                game_id,
+                ply,
+                uci,
+                cmd_id,
+            } => self
+                .make_move(user, &game_id, ply, &uci, &cmd_id)
+                .await
+                .map(|game| Some(Reply::Game { game })),
             Command::Resign { game_id } => self.game_action(user, &game_id, Action::Resign).await,
-            Command::OfferDraw { game_id } => self.game_action(user, &game_id, Action::OfferDraw).await,
-            Command::AcceptDraw { game_id } => self.game_action(user, &game_id, Action::AcceptDraw).await,
-            Command::DeclineDraw { game_id } => self.game_action(user, &game_id, Action::DeclineDraw).await,
-            Command::ClaimDraw { game_id } => self.game_action(user, &game_id, Action::ClaimDraw).await,
+            Command::OfferDraw { game_id } => {
+                self.game_action(user, &game_id, Action::OfferDraw).await
+            }
+            Command::AcceptDraw { game_id } => {
+                self.game_action(user, &game_id, Action::AcceptDraw).await
+            }
+            Command::DeclineDraw { game_id } => {
+                self.game_action(user, &game_id, Action::DeclineDraw).await
+            }
+            Command::ClaimDraw { game_id } => {
+                self.game_action(user, &game_id, Action::ClaimDraw).await
+            }
             Command::Rematch { game_id } => self.rematch(user, &game_id, true).await,
             Command::DeclineRematch { game_id } => self.rematch(user, &game_id, false).await,
             Command::History { before, limit } => {
                 let games = self.history(user, before, limit.clamp(1, 50)).await?;
                 Ok(Some(Reply::History { games }))
             }
-            Command::Friends => Ok(Some(Reply::Friends { data: self.friends_data(user).await? })),
-            Command::AddFriend { code } => self.add_friend(user, &normalize_code(&code)).await.map(|_| None),
+            Command::Friends => Ok(Some(Reply::Friends {
+                data: self.friends_data(user).await?,
+            })),
+            Command::AddFriend { code } => self
+                .add_friend(user, &normalize_code(&code))
+                .await
+                .map(|_| None),
             Command::AddFriendUser { user_id } => {
                 let played = sqlx::query(
                     "SELECT 1 FROM games WHERE (white_id = ? AND black_id = ?) OR (white_id = ? AND black_id = ?) LIMIT 1",
@@ -533,11 +669,19 @@ impl Core {
                 if played.is_none() {
                     return err(ErrorCode::Forbidden, "you have not played with this user");
                 }
-                let code: String = sqlx::query("SELECT friend_code FROM users WHERE id = ?").bind(&user_id).fetch_one(&self.db).await?.get("friend_code");
+                let code: String = sqlx::query("SELECT friend_code FROM users WHERE id = ?")
+                    .bind(&user_id)
+                    .fetch_one(&self.db)
+                    .await?
+                    .get("friend_code");
                 self.add_friend(user, &code).await.map(|_| None)
             }
-            Command::AcceptFriend { user_id } => self.accept_friend(user, &user_id).await.map(|_| None),
-            Command::RemoveFriend { user_id } => self.remove_friend(user, &user_id).await.map(|_| None),
+            Command::AcceptFriend { user_id } => {
+                self.accept_friend(user, &user_id).await.map(|_| None)
+            }
+            Command::RemoveFriend { user_id } => {
+                self.remove_friend(user, &user_id).await.map(|_| None)
+            }
             Command::InviteFriend { user_id, settings } => {
                 let fr = sqlx::query("SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ?")
                     .bind(user)
@@ -547,7 +691,10 @@ impl Core {
                 if fr.is_none() {
                     return err(ErrorCode::Forbidden, "not a friend");
                 }
-                let settings = RoomSettings { visibility: Visibility::Private, ..settings };
+                let settings = RoomSettings {
+                    visibility: Visibility::Private,
+                    ..settings
+                };
                 let room = self.create_room(user, settings, Some(&user_id)).await?;
                 Ok(Some(Reply::Room { room }))
             }
@@ -566,16 +713,27 @@ impl Core {
         let show_code = viewer.is_some_and(|v| v == creator || Some(v) == invitee.as_deref());
         Ok(RoomInfo {
             id: r.try_get("id")?,
-            code: if show_code { Some(r.try_get("code")?) } else { None },
+            code: if show_code {
+                Some(r.try_get("code")?)
+            } else {
+                None
+            },
             creator: self.user_info(&creator).await?,
             settings: RoomSettings {
-                visibility: if vis == "public" { Visibility::Public } else { Visibility::Private },
+                visibility: if vis == "public" {
+                    Visibility::Public
+                } else {
+                    Visibility::Private
+                },
                 color: match color.as_str() {
                     "white" => ColorPref::White,
                     "black" => ColorPref::Black,
                     _ => ColorPref::Random,
                 },
-                time: initial.map(|i| TimeControl { initial_ms: i as u64, increment_ms: inc.unwrap_or(0) as u64 }),
+                time: initial.map(|i| TimeControl {
+                    initial_ms: i as u64,
+                    increment_ms: inc.unwrap_or(0) as u64,
+                }),
             },
             invitee: match invitee {
                 Some(i) => Some(self.user_info(&i).await?),
@@ -586,10 +744,12 @@ impl Core {
     }
 
     async fn lobby_rooms(&mut self) -> ApiResult<Vec<RoomInfo>> {
-        let rows = sqlx::query("SELECT * FROM rooms WHERE visibility = 'public' ORDER BY created_at DESC LIMIT ?")
-            .bind(LOBBY_LIMIT)
-            .fetch_all(&self.db)
-            .await?;
+        let rows = sqlx::query(
+            "SELECT * FROM rooms WHERE visibility = 'public' ORDER BY created_at DESC LIMIT ?",
+        )
+        .bind(LOBBY_LIMIT)
+        .fetch_all(&self.db)
+        .await?;
         let mut out = Vec::with_capacity(rows.len());
         for r in &rows {
             out.push(self.room_from_row(r, None).await?);
@@ -598,11 +758,13 @@ impl Core {
     }
 
     async fn my_rooms(&mut self, user: &str) -> ApiResult<Vec<RoomInfo>> {
-        let rows = sqlx::query("SELECT * FROM rooms WHERE creator_id = ? OR invitee_id = ? ORDER BY created_at DESC")
-            .bind(user)
-            .bind(user)
-            .fetch_all(&self.db)
-            .await?;
+        let rows = sqlx::query(
+            "SELECT * FROM rooms WHERE creator_id = ? OR invitee_id = ? ORDER BY created_at DESC",
+        )
+        .bind(user)
+        .bind(user)
+        .fetch_all(&self.db)
+        .await?;
         let mut out = Vec::with_capacity(rows.len());
         for r in &rows {
             out.push(self.room_from_row(r, Some(user)).await?);
@@ -611,8 +773,11 @@ impl Core {
     }
 
     async fn broadcast_lobby(&mut self) {
-        let watchers: Vec<(String, u64)> =
-            self.conns.iter().flat_map(|(u, l)| l.iter().filter(|c| c.lobby).map(move |c| (u.clone(), c.id))).collect();
+        let watchers: Vec<(String, u64)> = self
+            .conns
+            .iter()
+            .flat_map(|(u, l)| l.iter().filter(|c| c.lobby).map(move |c| (u.clone(), c.id)))
+            .collect();
         if watchers.is_empty() {
             return;
         }
@@ -636,7 +801,12 @@ impl Core {
         }
     }
 
-    async fn create_room(&mut self, user: &str, settings: RoomSettings, invitee: Option<&str>) -> ApiResult<RoomInfo> {
+    async fn create_room(
+        &mut self,
+        user: &str,
+        settings: RoomSettings,
+        invitee: Option<&str>,
+    ) -> ApiResult<RoomInfo> {
         if let Some(tc) = settings.time
             && !tc.is_valid()
         {
@@ -678,7 +848,9 @@ impl Core {
             .await;
             match res {
                 Ok(_) => break,
-                Err(sqlx::Error::Database(e)) if e.is_unique_violation() && attempt < 4 => code = random_code(8),
+                Err(sqlx::Error::Database(e)) if e.is_unique_violation() && attempt < 4 => {
+                    code = random_code(8)
+                }
                 Err(e) => return Err(e.into()),
             }
         }
@@ -709,14 +881,19 @@ impl Core {
             .bind(room_id)
             .fetch_optional(&self.db)
             .await?;
-        let Some(r) = r else { return err(ErrorCode::NotFound, "room not found") };
+        let Some(r) = r else {
+            return err(ErrorCode::NotFound, "room not found");
+        };
         let creator: String = r.get("creator_id");
         if creator != user {
             return err(ErrorCode::Forbidden, "not your room");
         }
         let invitee: Option<String> = r.get("invitee_id");
         let public = r.get::<String, _>("visibility") == "public";
-        sqlx::query("DELETE FROM rooms WHERE id = ?").bind(room_id).execute(&self.db).await?;
+        sqlx::query("DELETE FROM rooms WHERE id = ?")
+            .bind(room_id)
+            .execute(&self.db)
+            .await?;
         self.push_my_rooms(user).await;
         if let Some(i) = invitee {
             self.push_my_rooms(&i).await;
@@ -733,11 +910,22 @@ impl Core {
             .bind(user)
             .fetch_optional(&self.db)
             .await?;
-        let Some(r) = r else { return err(ErrorCode::NotFound, "invite not found") };
+        let Some(r) = r else {
+            return err(ErrorCode::NotFound, "invite not found");
+        };
         let creator: String = r.get("creator_id");
-        sqlx::query("DELETE FROM rooms WHERE id = ?").bind(room_id).execute(&self.db).await?;
+        sqlx::query("DELETE FROM rooms WHERE id = ?")
+            .bind(room_id)
+            .execute(&self.db)
+            .await?;
         let by = self.user_info(user).await?;
-        self.event(&creator, Event::InviteDeclined { room_id: room_id.to_string(), by });
+        self.event(
+            &creator,
+            Event::InviteDeclined {
+                room_id: room_id.to_string(),
+                by,
+            },
+        );
         self.push_my_rooms(&creator).await;
         self.push_my_rooms(user).await;
         Ok(())
@@ -745,10 +933,22 @@ impl Core {
 
     async fn join_room(&mut self, user: &str, key: RoomKey) -> ApiResult<GameState> {
         let row = match &key {
-            RoomKey::Id(id) => sqlx::query("SELECT * FROM rooms WHERE id = ?").bind(id).fetch_optional(&self.db).await?,
-            RoomKey::Code(code) => sqlx::query("SELECT * FROM rooms WHERE code = ?").bind(code).fetch_optional(&self.db).await?,
+            RoomKey::Id(id) => {
+                sqlx::query("SELECT * FROM rooms WHERE id = ?")
+                    .bind(id)
+                    .fetch_optional(&self.db)
+                    .await?
+            }
+            RoomKey::Code(code) => {
+                sqlx::query("SELECT * FROM rooms WHERE code = ?")
+                    .bind(code)
+                    .fetch_optional(&self.db)
+                    .await?
+            }
         };
-        let Some(row) = row else { return err(ErrorCode::NotFound, "room not found") };
+        let Some(row) = row else {
+            return err(ErrorCode::NotFound, "room not found");
+        };
         let room = self.room_from_row(&row, None).await?;
         let invitee: Option<String> = row.try_get("invitee_id")?;
         if room.creator.id == user {
@@ -757,7 +957,8 @@ impl Core {
         let allowed = match &key {
             RoomKey::Code(_) => invitee.is_none() || invitee.as_deref() == Some(user),
             RoomKey::Id(_) => {
-                (room.settings.visibility == Visibility::Public && invitee.is_none()) || invitee.as_deref() == Some(user)
+                (room.settings.visibility == Visibility::Public && invitee.is_none())
+                    || invitee.as_deref() == Some(user)
             }
         };
         if !allowed {
@@ -772,21 +973,40 @@ impl Core {
             ColorPref::Black => false,
             ColorPref::Random => rand::random::<bool>(),
         };
-        let (white, black) = if creator_white { (room.creator.id.clone(), user.to_string()) } else { (user.to_string(), room.creator.id.clone()) };
+        let (white, black) = if creator_white {
+            (room.creator.id.clone(), user.to_string())
+        } else {
+            (user.to_string(), room.creator.id.clone())
+        };
         let now = now_ms();
         let row = new_game_row(white, black, room.settings.time, now);
         let mut tx = self.db.begin().await?;
-        let deleted = sqlx::query("DELETE FROM rooms WHERE id = ?").bind(&room.id).execute(&mut *tx).await?;
+        let deleted = sqlx::query("DELETE FROM rooms WHERE id = ?")
+            .bind(&room.id)
+            .execute(&mut *tx)
+            .await?;
         if deleted.rows_affected() != 1 {
             return err(ErrorCode::NotFound, "room not found");
         }
         insert_game(&mut tx, &row).await?;
         tx.commit().await?;
-        let lg = LiveGame { row, game: Game::new(), cmd_ids: HashMap::new(), last_draw_offer: [None, None] };
+        let lg = LiveGame {
+            row,
+            game: Game::new(),
+            cmd_ids: HashMap::new(),
+            last_draw_offer: [None, None],
+        };
         let gid = lg.row.id.clone();
         self.games.insert(gid.clone(), lg);
         let opponent = self.user_info(user).await?;
-        self.event(&room.creator.id, Event::RoomJoined { room_id: room.id.clone(), game_id: gid.clone(), opponent });
+        self.event(
+            &room.creator.id,
+            Event::RoomJoined {
+                room_id: room.id.clone(),
+                game_id: gid.clone(),
+                opponent,
+            },
+        );
         self.after_game_change(&gid, true).await?;
         self.push_my_rooms(&room.creator.id).await;
         if let Some(i) = invitee {
@@ -799,7 +1019,10 @@ impl Core {
     }
 
     fn active_count(&self, user: &str) -> usize {
-        self.games.values().filter(|g| g.row.color_of(user).is_some()).count()
+        self.games
+            .values()
+            .filter(|g| g.row.color_of(user).is_some())
+            .count()
     }
 
     // ------------------------------------------------------------------ games
@@ -836,8 +1059,13 @@ impl Core {
         if let Some(g) = self.games.get(game_id) {
             return Ok(g.clone());
         }
-        let r = sqlx::query("SELECT * FROM games WHERE id = ?").bind(game_id).fetch_optional(&self.db).await?;
-        let Some(r) = r else { return err(ErrorCode::NotFound, "game not found") };
+        let r = sqlx::query("SELECT * FROM games WHERE id = ?")
+            .bind(game_id)
+            .fetch_optional(&self.db)
+            .await?;
+        let Some(r) = r else {
+            return err(ErrorCode::NotFound, "game not found");
+        };
         let row = row_to_game(&r)?;
         self.load_moves(row).await.map_err(|e| {
             tracing::error!("{e}");
@@ -854,7 +1082,11 @@ impl Core {
     }
 
     /// Persists `lg` (game row + optional new move) atomically, then installs it.
-    async fn commit(&mut self, lg: LiveGame, new_move: Option<(&str, &str, &str)>) -> ApiResult<()> {
+    async fn commit(
+        &mut self,
+        lg: LiveGame,
+        new_move: Option<(&str, &str, &str)>,
+    ) -> ApiResult<()> {
         let mut tx = self.db.begin().await?;
         if let Some((uci, san, cmd_id)) = new_move {
             sqlx::query("INSERT INTO moves (game_id, ply, uci, san, cmd_id, played_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -902,12 +1134,21 @@ impl Core {
         self.after_game_change_with(&lg, lists).await
     }
 
-    async fn make_move(&mut self, user: &str, game_id: &str, ply: u32, uci: &str, cmd_id: &str) -> ApiResult<GameState> {
+    async fn make_move(
+        &mut self,
+        user: &str,
+        game_id: &str,
+        ply: u32,
+        uci: &str,
+        cmd_id: &str,
+    ) -> ApiResult<GameState> {
         if cmd_id.is_empty() || cmd_id.len() > 64 || uci.len() > 5 {
             return err(ErrorCode::BadRequest, "bad move request");
         }
         let mut lg = self.load_game(game_id).await?;
-        let Some(color) = lg.row.color_of(user) else { return err(ErrorCode::NotFound, "game not found") };
+        let Some(color) = lg.row.color_of(user) else {
+            return err(ErrorCode::NotFound, "game not found");
+        };
         // Idempotency: the same command again returns the current state.
         if lg.cmd_ids.contains_key(cmd_id) {
             return self.snapshot_of(&lg).await;
@@ -939,18 +1180,24 @@ impl Core {
             return err(ErrorCode::Stale, "the game has changed");
         }
         // Clock: charge the mover, add increment.
-        if lg.row.tc.is_some() {
-            if let Some(ts) = lg.row.turn_started_at {
-                let left = lg.row.ms(color).unwrap_or(0) - (now - ts);
-                let inc = lg.row.tc.map(|t| t.increment_ms as i64).unwrap_or(0);
-                *lg.row.ms_mut(color) = Some(left.max(0) + inc);
-            }
+        if lg.row.tc.is_some()
+            && let Some(ts) = lg.row.turn_started_at
+        {
+            let left = lg.row.ms(color).unwrap_or(0) - (now - ts);
+            let inc = lg.row.tc.map(|t| t.increment_ms as i64).unwrap_or(0);
+            *lg.row.ms_mut(color) = Some(left.max(0) + inc);
         }
         let played = match lg.game.play_uci(uci) {
             Ok(m) => m,
-            Err(chess_core::MoveError::Malformed) => return err(ErrorCode::BadRequest, "malformed move"),
-            Err(chess_core::MoveError::GameOver) => return err(ErrorCode::GameOver, "the game is over"),
-            Err(chess_core::MoveError::Illegal) => return err(ErrorCode::IllegalMove, "illegal move"),
+            Err(chess_core::MoveError::Malformed) => {
+                return err(ErrorCode::BadRequest, "malformed move");
+            }
+            Err(chess_core::MoveError::GameOver) => {
+                return err(ErrorCode::GameOver, "the game is over");
+            }
+            Err(chess_core::MoveError::Illegal) => {
+                return err(ErrorCode::IllegalMove, "illegal move");
+            }
         };
         lg.cmd_ids.insert(cmd_id.to_string(), lg.game.ply() - 1);
         if lg.row.tc.is_some() {
@@ -965,7 +1212,8 @@ impl Core {
             lg.finish(o.result, o.reason, now);
         }
         let ended = lg.row.status == GameStatus::Finished;
-        self.commit(lg.clone(), Some((&played.uci, &played.san, cmd_id))).await?;
+        self.commit(lg.clone(), Some((&played.uci, &played.san, cmd_id)))
+            .await?;
         self.after_game_change_with(&lg, true).await?;
         if ended {
             tracing::info!(game = game_id, "game finished: {:?}", lg.row.reason);
@@ -973,9 +1221,16 @@ impl Core {
         self.snapshot_of(&lg).await
     }
 
-    async fn game_action(&mut self, user: &str, game_id: &str, action: Action) -> ApiResult<Option<Reply>> {
+    async fn game_action(
+        &mut self,
+        user: &str,
+        game_id: &str,
+        action: Action,
+    ) -> ApiResult<Option<Reply>> {
         let mut lg = self.load_game(game_id).await?;
-        let Some(color) = lg.row.color_of(user) else { return err(ErrorCode::NotFound, "game not found") };
+        let Some(color) = lg.row.color_of(user) else {
+            return err(ErrorCode::NotFound, "game not found");
+        };
         if lg.row.status != GameStatus::Active {
             return err(ErrorCode::GameOver, "the game is over");
         }
@@ -986,7 +1241,11 @@ impl Core {
             return err(ErrorCode::GameOver, "time is up");
         }
         match action {
-            Action::Resign => lg.finish(GameResult::win_for(color.opposite()), EndReason::Resignation, now),
+            Action::Resign => lg.finish(
+                GameResult::win_for(color.opposite()),
+                EndReason::Resignation,
+                now,
+            ),
             Action::OfferDraw => {
                 if lg.row.draw_offer == Some(color.opposite()) {
                     lg.finish(GameResult::Draw, EndReason::Agreement, now);
@@ -1016,19 +1275,30 @@ impl Core {
                 lg.touch(now);
             }
             Action::ClaimDraw => {
-                let Some(reason) = lg.game.claimable_draw() else { return err(ErrorCode::Conflict, "no draw to claim") };
+                let Some(reason) = lg.game.claimable_draw() else {
+                    return err(ErrorCode::Conflict, "no draw to claim");
+                };
                 lg.finish(GameResult::Draw, reason, now);
             }
         }
         let finished = lg.row.status == GameStatus::Finished;
         self.commit(lg.clone(), None).await?;
         self.after_game_change_with(&lg, finished).await?;
-        Ok(Some(Reply::Game { game: self.snapshot_of(&lg).await? }))
+        Ok(Some(Reply::Game {
+            game: self.snapshot_of(&lg).await?,
+        }))
     }
 
-    async fn rematch(&mut self, user: &str, game_id: &str, offer: bool) -> ApiResult<Option<Reply>> {
+    async fn rematch(
+        &mut self,
+        user: &str,
+        game_id: &str,
+        offer: bool,
+    ) -> ApiResult<Option<Reply>> {
         let mut lg = self.load_game(game_id).await?;
-        let Some(color) = lg.row.color_of(user) else { return err(ErrorCode::NotFound, "game not found") };
+        let Some(color) = lg.row.color_of(user) else {
+            return err(ErrorCode::NotFound, "game not found");
+        };
         if lg.row.status != GameStatus::Finished {
             return err(ErrorCode::Conflict, "the game is not over");
         }
@@ -1054,7 +1324,12 @@ impl Core {
             if self.active_count(user) >= MAX_ACTIVE_GAMES_PER_USER {
                 return err(ErrorCode::Conflict, "too many active games");
             }
-            let new_row = new_game_row(lg.row.black_id.clone(), lg.row.white_id.clone(), lg.row.tc, now);
+            let new_row = new_game_row(
+                lg.row.black_id.clone(),
+                lg.row.white_id.clone(),
+                lg.row.tc,
+                now,
+            );
             lg.row.rematch_offer = None;
             lg.row.rematch_game_id = Some(new_row.id.clone());
             lg.touch(now);
@@ -1065,11 +1340,18 @@ impl Core {
             let new_id = new_row.id.clone();
             self.games.insert(
                 new_id.clone(),
-                LiveGame { row: new_row, game: Game::new(), cmd_ids: HashMap::new(), last_draw_offer: [None, None] },
+                LiveGame {
+                    row: new_row,
+                    game: Game::new(),
+                    cmd_ids: HashMap::new(),
+                    last_draw_offer: [None, None],
+                },
             );
             self.after_game_change_with(&lg, false).await?;
             self.after_game_change(&new_id, true).await?;
-            return Ok(Some(Reply::Game { game: self.snapshot(&new_id).await? }));
+            return Ok(Some(Reply::Game {
+                game: self.snapshot(&new_id).await?,
+            }));
         }
         lg.row.rematch_offer = Some(color);
         lg.touch(now);
@@ -1088,7 +1370,9 @@ impl Core {
             .map(|g| g.row.id.clone())
             .collect();
         for id in flagged {
-            let Some(mut lg) = self.games.get(&id).cloned() else { continue };
+            let Some(mut lg) = self.games.get(&id).cloned() else {
+                continue;
+            };
             if lg.check_flag(now) {
                 if let Err(e) = self.commit(lg.clone(), None).await {
                     tracing::error!("flag commit failed: {}", e.message);
@@ -1118,7 +1402,12 @@ impl Core {
     }
 
     async fn active_summaries(&mut self, user: &str) -> ApiResult<Vec<GameSummary>> {
-        let mut mine: Vec<LiveGame> = self.games.values().filter(|g| g.row.color_of(user).is_some()).cloned().collect();
+        let mut mine: Vec<LiveGame> = self
+            .games
+            .values()
+            .filter(|g| g.row.color_of(user).is_some())
+            .cloned()
+            .collect();
         mine.sort_by_key(|g| std::cmp::Reverse(g.row.updated_at));
         let mut out = Vec::with_capacity(mine.len());
         for g in &mine {
@@ -1127,7 +1416,12 @@ impl Core {
         Ok(out)
     }
 
-    async fn history(&mut self, user: &str, before: Option<i64>, limit: u32) -> ApiResult<Vec<GameSummary>> {
+    async fn history(
+        &mut self,
+        user: &str,
+        before: Option<i64>,
+        limit: u32,
+    ) -> ApiResult<Vec<GameSummary>> {
         let rows = sqlx::query(
             "SELECT * FROM games WHERE status = 'finished' AND (white_id = ? OR black_id = ?) AND ended_at < ?
              ORDER BY ended_at DESC LIMIT ?",
@@ -1154,10 +1448,18 @@ impl Core {
 
     async fn friends_data(&mut self, user: &str) -> ApiResult<FriendsData> {
         let mut friends = Vec::new();
-        let rows = sqlx::query("SELECT friend_id FROM friends WHERE user_id = ? ORDER BY created_at").bind(user).fetch_all(&self.db).await?;
+        let rows =
+            sqlx::query("SELECT friend_id FROM friends WHERE user_id = ? ORDER BY created_at")
+                .bind(user)
+                .fetch_all(&self.db)
+                .await?;
         for r in rows {
             let id: String = r.get("friend_id");
-            friends.push(FriendInfo { online: self.is_online(&id), user: self.user_info(&id).await?, state: FriendState::Friend });
+            friends.push(FriendInfo {
+                online: self.is_online(&id),
+                user: self.user_info(&id).await?,
+                state: FriendState::Friend,
+            });
         }
         let rows = sqlx::query("SELECT from_id, to_id FROM friend_requests WHERE from_id = ? OR to_id = ? ORDER BY created_at")
             .bind(user)
@@ -1167,8 +1469,16 @@ impl Core {
         for r in rows {
             let from: String = r.get("from_id");
             let to: String = r.get("to_id");
-            let (other, state) = if from == user { (to, FriendState::Outgoing) } else { (from, FriendState::Incoming) };
-            friends.push(FriendInfo { online: false, user: self.user_info(&other).await?, state });
+            let (other, state) = if from == user {
+                (to, FriendState::Outgoing)
+            } else {
+                (from, FriendState::Incoming)
+            };
+            friends.push(FriendInfo {
+                online: false,
+                user: self.user_info(&other).await?,
+                state,
+            });
         }
         let rows = sqlx::query(
             "SELECT CASE WHEN white_id = ? THEN black_id ELSE white_id END AS opp, MAX(updated_at) AS t
@@ -1197,8 +1507,13 @@ impl Core {
     }
 
     async fn add_friend(&mut self, user: &str, code: &str) -> ApiResult<()> {
-        let r = sqlx::query("SELECT id FROM users WHERE friend_code = ?").bind(code).fetch_optional(&self.db).await?;
-        let Some(r) = r else { return err(ErrorCode::NotFound, "no user with this code") };
+        let r = sqlx::query("SELECT id FROM users WHERE friend_code = ?")
+            .bind(code)
+            .fetch_optional(&self.db)
+            .await?;
+        let Some(r) = r else {
+            return err(ErrorCode::NotFound, "no user with this code");
+        };
         let other: String = r.get("id");
         if other == user {
             return err(ErrorCode::BadRequest, "that is your own code");
@@ -1219,20 +1534,23 @@ impl Core {
         if reverse.is_some() {
             return self.accept_friend(user, &other).await;
         }
-        let pending: i64 = sqlx::query("SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ?")
-            .bind(user)
-            .fetch_one(&self.db)
-            .await?
-            .get("n");
+        let pending: i64 =
+            sqlx::query("SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ?")
+                .bind(user)
+                .fetch_one(&self.db)
+                .await?
+                .get("n");
         if pending >= 50 {
             return err(ErrorCode::RateLimited, "too many pending requests");
         }
-        sqlx::query("INSERT OR IGNORE INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)")
-            .bind(user)
-            .bind(&other)
-            .bind(now_ms())
-            .execute(&self.db)
-            .await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)",
+        )
+        .bind(user)
+        .bind(&other)
+        .bind(now_ms())
+        .execute(&self.db)
+        .await?;
         let from = self.user_info(user).await?;
         self.event(&other, Event::FriendRequest { from });
         self.push_friends(user).await;
@@ -1250,15 +1568,21 @@ impl Core {
         if del.rows_affected() == 0 {
             return err(ErrorCode::NotFound, "no friend request");
         }
-        sqlx::query("DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?").bind(user).bind(other).execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?")
+            .bind(user)
+            .bind(other)
+            .execute(&mut *tx)
+            .await?;
         let now = now_ms();
         for (a, b) in [(user, other), (other, user)] {
-            sqlx::query("INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)")
-                .bind(a)
-                .bind(b)
-                .bind(now)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(
+                "INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)",
+            )
+            .bind(a)
+            .bind(b)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
         }
         tx.commit().await?;
         self.push_friends(user).await;

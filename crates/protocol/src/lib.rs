@@ -45,45 +45,94 @@ pub enum ClientMsg {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Command {
-    SetName { name: String },
+    SetName {
+        name: String,
+    },
     /// Replace the account key; the old key stops working.
     RotateKey,
     /// Start/stop receiving [`Event::Lobby`] updates.
-    WatchLobby { on: bool },
-    CreateRoom { settings: RoomSettings },
+    WatchLobby {
+        on: bool,
+    },
+    CreateRoom {
+        settings: RoomSettings,
+    },
     /// Join a public room by id, or any room the user was invited to.
-    JoinRoom { room_id: RoomId },
+    JoinRoom {
+        room_id: RoomId,
+    },
     /// Join a room (public or private) by its invite code.
-    JoinByCode { code: String },
-    CancelRoom { room_id: RoomId },
+    JoinByCode {
+        code: String,
+    },
+    CancelRoom {
+        room_id: RoomId,
+    },
     /// Full snapshot of a game the user plays in (or finished game for replay).
-    GetGame { game_id: GameId },
+    GetGame {
+        game_id: GameId,
+    },
     /// Make a move. `ply` is the number of moves the client has seen; the move is
     /// rejected with [`ErrorCode::Stale`] if the game has moved on. `cmd_id` makes
     /// the request idempotent: re-sending the same `cmd_id` returns the original result.
-    Move { game_id: GameId, ply: u32, uci: String, cmd_id: String },
-    Resign { game_id: GameId },
-    OfferDraw { game_id: GameId },
+    Move {
+        game_id: GameId,
+        ply: u32,
+        uci: String,
+        cmd_id: String,
+    },
+    Resign {
+        game_id: GameId,
+    },
+    OfferDraw {
+        game_id: GameId,
+    },
     /// Accept a pending draw offer from the opponent.
-    AcceptDraw { game_id: GameId },
-    DeclineDraw { game_id: GameId },
+    AcceptDraw {
+        game_id: GameId,
+    },
+    DeclineDraw {
+        game_id: GameId,
+    },
     /// Claim a draw by threefold repetition or the 50-move rule.
-    ClaimDraw { game_id: GameId },
+    ClaimDraw {
+        game_id: GameId,
+    },
     /// Offer (or accept, if the opponent already offered) a rematch.
-    Rematch { game_id: GameId },
-    DeclineRematch { game_id: GameId },
+    Rematch {
+        game_id: GameId,
+    },
+    DeclineRematch {
+        game_id: GameId,
+    },
     /// Finished games, newest first. `before` is an `ended_at` cursor (ms).
-    History { before: Option<i64>, limit: u32 },
+    History {
+        before: Option<i64>,
+        limit: u32,
+    },
     Friends,
-    AddFriend { code: String },
+    AddFriend {
+        code: String,
+    },
     /// Send a friend request to someone you have played with.
-    AddFriendUser { user_id: UserId },
-    AcceptFriend { user_id: UserId },
+    AddFriendUser {
+        user_id: UserId,
+    },
+    AcceptFriend {
+        user_id: UserId,
+    },
     /// Removes a friend, cancels an outgoing request or declines an incoming one.
-    RemoveFriend { user_id: UserId },
+    RemoveFriend {
+        user_id: UserId,
+    },
     /// Creates a private room reserved for the friend and notifies them.
-    InviteFriend { user_id: UserId, settings: RoomSettings },
-    DeclineInvite { room_id: RoomId },
+    InviteFriend {
+        user_id: UserId,
+        settings: RoomSettings,
+    },
+    DeclineInvite {
+        room_id: RoomId,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -114,7 +163,10 @@ impl TimeControl {
     pub const MAX_INCREMENT_MS: u64 = 180_000;
 
     pub fn minutes(m: u64, inc_s: u64) -> TimeControl {
-        TimeControl { initial_ms: m * 60_000, increment_ms: inc_s * 1000 }
+        TimeControl {
+            initial_ms: m * 60_000,
+            increment_ms: inc_s * 1000,
+        }
     }
     pub fn is_valid(&self) -> bool {
         (Self::MIN_INITIAL_MS..=Self::MAX_INITIAL_MS).contains(&self.initial_ms)
@@ -123,7 +175,11 @@ impl TimeControl {
     /// e.g. "5+3", "10+0", "1.5+0"
     pub fn label(&self) -> String {
         let m = self.initial_ms as f64 / 60_000.0;
-        let ms = if (m - m.round()).abs() < 1e-9 { format!("{}", m.round() as u64) } else { format!("{m:.1}") };
+        let ms = if (m - m.round()).abs() < 1e-9 {
+            format!("{}", m.round() as u64)
+        } else {
+            format!("{m:.1}")
+        };
         format!("{ms}+{}", self.increment_ms / 1000)
     }
     /// PGN TimeControl tag, e.g. "300+3".
@@ -231,7 +287,11 @@ impl GameState {
         }
     }
     pub fn side_to_move(&self) -> Color {
-        if self.moves.len() % 2 == 0 { Color::White } else { Color::Black }
+        if self.moves.len().is_multiple_of(2) {
+            Color::White
+        } else {
+            Color::Black
+        }
     }
 }
 
@@ -254,7 +314,11 @@ pub struct GameSummary {
 
 impl GameSummary {
     pub fn side_to_move(&self) -> Color {
-        if self.ply % 2 == 0 { Color::White } else { Color::Black }
+        if self.ply.is_multiple_of(2) {
+            Color::White
+        } else {
+            Color::Black
+        }
     }
 }
 
@@ -293,7 +357,10 @@ pub enum ServerMsg {
         server_time: i64,
     },
     /// Unrecoverable problem with the session (bad key, unsupported protocol...).
-    Fatal { code: ErrorCode, message: String },
+    Fatal {
+        code: ErrorCode,
+        message: String,
+    },
     Resp {
         id: u64,
         #[serde(flatten)]
@@ -308,12 +375,16 @@ pub enum ServerMsg {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "status", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)] // short-lived, one per reply
 pub enum Response {
     Ok {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         data: Option<Reply>,
     },
-    Err { code: ErrorCode, message: String },
+    Err {
+        code: ErrorCode,
+        message: String,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -349,23 +420,47 @@ pub enum ErrorCode {
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
     /// Public rooms waiting for an opponent (only while watching the lobby).
-    Lobby { rooms: Vec<RoomInfo> },
+    Lobby {
+        rooms: Vec<RoomInfo>,
+    },
     /// Rooms created by me or reserved for me (invites).
-    MyRooms { rooms: Vec<RoomInfo> },
+    MyRooms {
+        rooms: Vec<RoomInfo>,
+    },
     /// The user's active games (sent after login and whenever the list changes).
-    ActiveGames { games: Vec<GameSummary> },
+    ActiveGames {
+        games: Vec<GameSummary>,
+    },
     /// A game I take part in changed.
-    Game { game: GameState },
+    Game {
+        game: GameState,
+    },
     /// Someone joined my room: a game has started.
-    RoomJoined { room_id: RoomId, game_id: GameId, opponent: UserInfo },
+    RoomJoined {
+        room_id: RoomId,
+        game_id: GameId,
+        opponent: UserInfo,
+    },
     /// A friend invited me (also visible in [`Event::MyRooms`]).
-    Invited { room: RoomInfo },
+    Invited {
+        room: RoomInfo,
+    },
     /// My invite was declined.
-    InviteDeclined { room_id: RoomId, by: UserInfo },
-    Presence { user_id: UserId, online: bool },
-    Friends { data: FriendsData },
+    InviteDeclined {
+        room_id: RoomId,
+        by: UserInfo,
+    },
+    Presence {
+        user_id: UserId,
+        online: bool,
+    },
+    Friends {
+        data: FriendsData,
+    },
     /// A friend request arrived.
-    FriendRequest { from: UserInfo },
+    FriendRequest {
+        from: UserInfo,
+    },
 }
 
 impl ServerMsg {
@@ -386,13 +481,20 @@ pub fn clean_name(raw: &str) -> Option<String> {
 
 /// Normalises a code typed by a user: uppercase, no separators.
 pub fn normalize_code(raw: &str) -> String {
-    raw.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect()
+    raw.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
 }
 
 /// Formats a code for display in groups of four: `ABCD-EFGH`.
 pub fn format_code(code: &str) -> String {
     let chars: Vec<char> = code.chars().collect();
-    chars.chunks(4).map(|c| c.iter().collect::<String>()).collect::<Vec<_>>().join("-")
+    chars
+        .chunks(4)
+        .map(|c| c.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 #[cfg(test)]
@@ -403,21 +505,38 @@ mod tests {
     fn roundtrip_messages() {
         let m = ClientMsg::Req {
             id: 7,
-            cmd: Command::Move { game_id: "g".into(), ply: 3, uci: "e2e4".into(), cmd_id: "c".into() },
+            cmd: Command::Move {
+                game_id: "g".into(),
+                ply: 3,
+                uci: "e2e4".into(),
+                cmd_id: "c".into(),
+            },
         };
         let s = serde_json::to_string(&m).unwrap();
         assert_eq!(serde_json::from_str::<ClientMsg>(&s).unwrap(), m);
 
-        let r = ServerMsg::Resp { id: 7, result: Response::Err { code: ErrorCode::Stale, message: "x".into() } };
+        let r = ServerMsg::Resp {
+            id: 7,
+            result: Response::Err {
+                code: ErrorCode::Stale,
+                message: "x".into(),
+            },
+        };
         let s = serde_json::to_string(&r).unwrap();
         assert!(s.contains("\"status\":\"err\""));
         assert_eq!(serde_json::from_str::<ServerMsg>(&s).unwrap(), r);
 
-        let r = ServerMsg::Resp { id: 1, result: Response::Ok { data: None } };
+        let r = ServerMsg::Resp {
+            id: 1,
+            result: Response::Ok { data: None },
+        };
         let s = serde_json::to_string(&r).unwrap();
         assert_eq!(serde_json::from_str::<ServerMsg>(&s).unwrap(), r);
 
-        let e = ServerMsg::event(Event::Presence { user_id: "u".into(), online: true });
+        let e = ServerMsg::event(Event::Presence {
+            user_id: "u".into(),
+            online: true,
+        });
         let s = serde_json::to_string(&e).unwrap();
         assert_eq!(serde_json::from_str::<ServerMsg>(&s).unwrap(), e);
     }
@@ -436,7 +555,13 @@ mod tests {
     fn time_control() {
         assert_eq!(TimeControl::minutes(5, 3).label(), "5+3");
         assert_eq!(TimeControl::minutes(5, 3).pgn(), "300+3");
-        assert!(!TimeControl { initial_ms: 1000, increment_ms: 0 }.is_valid());
+        assert!(
+            !TimeControl {
+                initial_ms: 1000,
+                increment_ms: 0
+            }
+            .is_valid()
+        );
         assert!(TimeControl::minutes(3, 0).is_valid());
     }
 }

@@ -2,7 +2,10 @@
 //! See docs/DESIGN_SYSTEM.md.
 
 use crate::settings::BoardTheme;
-use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style, TextStyle, Visuals};
+use egui::{
+    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke, Style,
+    TextStyle, Visuals,
+};
 use std::sync::Arc;
 
 pub const SP_XS: f32 = 4.0;
@@ -77,7 +80,11 @@ pub const DARK: Palette = Palette {
 };
 
 pub fn palette(ctx: &egui::Context) -> &'static Palette {
-    if ctx.global_style().visuals.dark_mode { &DARK } else { &LIGHT }
+    if ctx.global_style().visuals.dark_mode {
+        &DARK
+    } else {
+        &LIGHT
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -94,10 +101,22 @@ pub struct BoardColors {
 
 pub fn board_colors(t: BoardTheme) -> BoardColors {
     let (light, dark) = match t {
-        BoardTheme::Walnut => (Color32::from_rgb(0xEE, 0xD9, 0xB6), Color32::from_rgb(0xB5, 0x88, 0x63)),
-        BoardTheme::Forest => (Color32::from_rgb(0xEB, 0xEC, 0xD0), Color32::from_rgb(0x77, 0x95, 0x56)),
-        BoardTheme::Ocean => (Color32::from_rgb(0xDE, 0xE3, 0xE6), Color32::from_rgb(0x8C, 0xA2, 0xAD)),
-        BoardTheme::Slate => (Color32::from_rgb(0xD9, 0xD9, 0xD9), Color32::from_rgb(0x8B, 0x8B, 0x8B)),
+        BoardTheme::Walnut => (
+            Color32::from_rgb(0xEE, 0xD9, 0xB6),
+            Color32::from_rgb(0xB5, 0x88, 0x63),
+        ),
+        BoardTheme::Forest => (
+            Color32::from_rgb(0xEB, 0xEC, 0xD0),
+            Color32::from_rgb(0x77, 0x95, 0x56),
+        ),
+        BoardTheme::Ocean => (
+            Color32::from_rgb(0xDE, 0xE3, 0xE6),
+            Color32::from_rgb(0x8C, 0xA2, 0xAD),
+        ),
+        BoardTheme::Slate => (
+            Color32::from_rgb(0xD9, 0xD9, 0xD9),
+            Color32::from_rgb(0x8B, 0x8B, 0x8B),
+        ),
     };
     BoardColors {
         light,
@@ -133,10 +152,18 @@ pub fn font_bold(size: f32) -> FontId {
 
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    fonts.font_data.insert("inter".into(), Arc::new(FontData::from_static(include_bytes!("../../../assets/fonts/Inter-Regular.ttf"))));
-    fonts
-        .font_data
-        .insert("inter-semibold".into(), Arc::new(FontData::from_static(include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"))));
+    fonts.font_data.insert(
+        "inter".into(),
+        Arc::new(FontData::from_static(include_bytes!(
+            "../../../assets/fonts/Inter-Regular.ttf"
+        ))),
+    );
+    fonts.font_data.insert(
+        "inter-semibold".into(),
+        Arc::new(FontData::from_static(include_bytes!(
+            "../../../assets/fonts/Inter-SemiBold.ttf"
+        ))),
+    );
     let prop = fonts.families.entry(FontFamily::Proportional).or_default();
     prop.insert(0, "inter".into());
     let fallbacks: Vec<String> = prop.iter().skip(1).cloned().collect();
@@ -147,14 +174,25 @@ pub fn install_fonts(ctx: &egui::Context) {
     // Phosphor keeps its icons) and Phosphor has Latin glyphs, so they cannot share one.
     fonts.font_data.insert(
         "phosphor".into(),
-        Arc::new(FontData::from_static(egui_phosphor::Variant::Regular.font_bytes()).tweak(egui::FontTweak { y_offset_factor: 0.08, ..Default::default() })),
+        Arc::new(
+            FontData::from_static(egui_phosphor::Variant::Regular.font_bytes()).tweak(
+                egui::FontTweak {
+                    y_offset_factor: 0.08,
+                    ..Default::default()
+                },
+            ),
+        ),
     );
     fonts.families.insert(icons(), vec!["phosphor".into()]);
     ctx.set_fonts(fonts);
 }
 
 fn visuals_for(p: &Palette) -> Visuals {
-    let mut v = if p.dark { Visuals::dark() } else { Visuals::light() };
+    let mut v = if p.dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    };
     v.panel_fill = p.bg;
     v.window_fill = p.surface;
     v.extreme_bg_color = p.surface;
@@ -167,7 +205,12 @@ fn visuals_for(p: &Palette) -> Visuals {
     v.window_stroke = Stroke::new(1.0, p.border);
     v.window_corner_radius = CornerRadius::same(R_CARD);
     v.menu_corner_radius = CornerRadius::same(R_CARD);
-    v.window_shadow = egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if p.dark { 90 } else { 30 }) };
+    v.window_shadow = egui::epaint::Shadow {
+        offset: [0, 4],
+        blur: 16,
+        spread: 0,
+        color: Color32::from_black_alpha(if p.dark { 90 } else { 30 }),
+    };
     v.popup_shadow = v.window_shadow;
     v.text_cursor.stroke = Stroke::new(2.0, p.accent);
     let r = CornerRadius::same(R_CONTROL);
@@ -200,7 +243,10 @@ fn visuals_for(p: &Palette) -> Visuals {
 }
 
 fn style_for(p: &Palette) -> Style {
-    let mut s = Style { visuals: visuals_for(p), ..Style::default() };
+    let mut s = Style {
+        visuals: visuals_for(p),
+        ..Style::default()
+    };
     s.text_styles = [
         (TextStyle::Small, font(FS_SMALL)),
         (TextStyle::Body, font(FS_BODY)),

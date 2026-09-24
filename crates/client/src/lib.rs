@@ -25,13 +25,19 @@ impl EframeApp {
     pub fn new(cc: &eframe::CreationContext<'_>, settings: settings::Settings) -> EframeApp {
         let wayland = is_wayland(cc);
         let app = PocketApp::new(&cc.egui_ctx, settings, true, wayland);
-        EframeApp { app, tray_init: false }
+        EframeApp {
+            app,
+            tray_init: false,
+        }
     }
 }
 
 fn is_wayland(cc: &eframe::CreationContext<'_>) -> bool {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    matches!(cc.window_handle().map(|h| h.as_raw()), Ok(RawWindowHandle::Wayland(_)))
+    matches!(
+        cc.window_handle().map(|h| h.as_raw()),
+        Ok(RawWindowHandle::Wayland(_))
+    )
 }
 
 impl eframe::App for EframeApp {

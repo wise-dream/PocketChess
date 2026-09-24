@@ -29,7 +29,13 @@ fn fools_mate() {
     let mut g = Game::new();
     play(&mut g, "f2f3 e7e5 g2g4 d8h4");
     assert_eq!(g.moves()[3].san, "Qh4#");
-    assert_eq!(g.outcome(), Some(Outcome { result: GameResult::BlackWins, reason: EndReason::Checkmate }));
+    assert_eq!(
+        g.outcome(),
+        Some(Outcome {
+            result: GameResult::BlackWins,
+            reason: EndReason::Checkmate
+        })
+    );
     assert_eq!(g.play_uci("a2a3"), Err(MoveError::GameOver));
 }
 
@@ -42,7 +48,10 @@ fn castling_uses_standard_uci() {
     assert_eq!(m.san, "O-O");
     assert!(m.castle);
     assert_eq!(m.uci, "e1g1");
-    assert_eq!(g.piece_at(g.ply(), parse_sq("f1").unwrap()), Some((Color::White, PieceKind::Rook)));
+    assert_eq!(
+        g.piece_at(g.ply(), parse_sq("f1").unwrap()),
+        Some((Color::White, PieceKind::Rook))
+    );
 }
 
 #[test]
@@ -94,7 +103,10 @@ fn threefold_claim_and_fivefold_auto() {
     play(&mut g, cycle);
     play(&mut g, cycle);
     assert_eq!(g.repetition_count(), 5);
-    assert_eq!(g.outcome().map(|o| o.reason), Some(EndReason::FivefoldRepetition));
+    assert_eq!(
+        g.outcome().map(|o| o.reason),
+        Some(EndReason::FivefoldRepetition)
+    );
 }
 
 #[test]
@@ -103,14 +115,20 @@ fn fifty_and_seventy_five_move_rules() {
     let mut g = Game::from_fen(fen).unwrap();
     assert_eq!(g.claimable_draw(), Some(EndReason::FiftyMoves));
     // Our halfmove counter is not capped at 100 (cozy-chess caps its own).
-    for (i, m) in ["b2c2", "h8g8", "c2d2", "g8f8", "d2e2", "f8e8"].iter().enumerate() {
+    for (i, m) in ["b2c2", "h8g8", "c2d2", "g8f8", "d2e2", "f8e8"]
+        .iter()
+        .enumerate()
+    {
         g.play_uci(m).unwrap();
         assert_eq!(g.halfmove_clock(), 101 + i as u32);
     }
     let mut g = Game::from_fen(fen).unwrap();
     g.halfmoves = 149;
     g.play_uci("b2c2").unwrap();
-    assert_eq!(g.outcome().map(|o| o.reason), Some(EndReason::SeventyFiveMoves));
+    assert_eq!(
+        g.outcome().map(|o| o.reason),
+        Some(EndReason::SeventyFiveMoves)
+    );
     // A pawn move or capture resets the counter.
     let mut g = Game::from_fen("k6r/p7/8/8/8/8/R7/K7 b - - 100 80").unwrap();
     g.play_uci("a7a6").unwrap();
@@ -140,9 +158,15 @@ fn dead_positions() {
     // b8 and g1 are both dark squares
     assert!(is_dead_position(&dead[3].parse().unwrap()));
     // opposite-coloured bishops: not dead
-    assert!(!is_dead_position(&"k1b5/8/8/8/8/8/8/6BK w - - 0 1".parse().unwrap()));
-    assert!(!is_dead_position(&"k7/8/8/8/8/8/8/5NNK w - - 0 1".parse().unwrap()));
-    assert!(!is_dead_position(&"k7/p7/8/8/8/8/8/7K w - - 0 1".parse().unwrap()));
+    assert!(!is_dead_position(
+        &"k1b5/8/8/8/8/8/8/6BK w - - 0 1".parse().unwrap()
+    ));
+    assert!(!is_dead_position(
+        &"k7/8/8/8/8/8/8/5NNK w - - 0 1".parse().unwrap()
+    ));
+    assert!(!is_dead_position(
+        &"k7/p7/8/8/8/8/8/7K w - - 0 1".parse().unwrap()
+    ));
 }
 
 #[test]
@@ -186,8 +210,14 @@ fn pgn_export() {
 fn fen_and_replay() {
     let mut g = Game::new();
     play(&mut g, "e2e4");
-    assert!(g.fen().starts_with("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq"));
-    assert_eq!(g.fen_at(0), "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    assert!(
+        g.fen()
+            .starts_with("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq")
+    );
+    assert_eq!(
+        g.fen_at(0),
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+    );
     let g2 = Game::from_uci_moves(&["e2e4", "e7e5"]).unwrap();
     assert_eq!(g2.ply(), 2);
 }
@@ -202,10 +232,18 @@ fn checked_king_square() {
 
 #[test]
 fn color_and_result_roundtrip() {
-    for r in [GameResult::WhiteWins, GameResult::BlackWins, GameResult::Draw] {
+    for r in [
+        GameResult::WhiteWins,
+        GameResult::BlackWins,
+        GameResult::Draw,
+    ] {
         assert_eq!(GameResult::parse_pgn(r.pgn()), Some(r));
     }
-    for e in [EndReason::Checkmate, EndReason::TimeoutInsufficientMaterial, EndReason::Aborted] {
+    for e in [
+        EndReason::Checkmate,
+        EndReason::TimeoutInsufficientMaterial,
+        EndReason::Aborted,
+    ] {
         assert_eq!(EndReason::parse(e.as_str()), Some(e));
     }
 }

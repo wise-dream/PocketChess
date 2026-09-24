@@ -26,11 +26,21 @@ pub fn connection_banner(app: &mut PocketApp, ui: &mut Ui) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(ph::WIFI_SLASH).font(crate::theme::icon_font(16.0)).color(p.warning));
+                ui.label(
+                    egui::RichText::new(ph::WIFI_SLASH)
+                        .font(crate::theme::icon_font(16.0))
+                        .color(p.warning),
+                );
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new(text).strong());
                     if let Some(d) = detail {
-                        widgets::small(ui, &format!("{} · {d}", crate::app::display_server(&app.settings.server_url)));
+                        widgets::small(
+                            ui,
+                            &format!(
+                                "{} · {d}",
+                                crate::app::display_server(&app.settings.server_url)
+                            ),
+                        );
                     }
                 });
                 if matches!(app.conn, ConnState::Waiting { .. }) {
@@ -47,7 +57,12 @@ pub fn connection_banner(app: &mut PocketApp, ui: &mut Ui) {
 
 pub fn show(app: &mut PocketApp, ui: &mut Ui) {
     connection_banner(app, ui);
-    let name = app.store.me.as_ref().map(|m| m.name.clone()).unwrap_or_else(|| app.settings.name.clone());
+    let name = app
+        .store
+        .me
+        .as_ref()
+        .map(|m| m.name.clone())
+        .unwrap_or_else(|| app.settings.name.clone());
     widgets::heading(ui, &fmt(app.t(T::Hello), &[&name]));
     ui.add_space(SP_M);
 
@@ -57,7 +72,16 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
         let w = ui.available_width();
         if w >= 420.0 {
             ui.horizontal(|ui| {
-                if widgets::button_ex(ui, Kind::Primary, Some(ph::PLUS), app.t(T::CreateRoom), Some(170.0), true).clicked() {
+                if widgets::button_ex(
+                    ui,
+                    Kind::Primary,
+                    Some(ph::PLUS),
+                    app.t(T::CreateRoom),
+                    Some(170.0),
+                    true,
+                )
+                .clicked()
+                {
                     app.ui.create.invite = None;
                     app.go(Screen::CreateRoom);
                 }
@@ -65,7 +89,16 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
                 ui.vertical(|ui| super::rooms::join_by_code(app, ui));
             });
         } else {
-            if widgets::button_ex(ui, Kind::Primary, Some(ph::PLUS), app.t(T::CreateRoom), Some(w), true).clicked() {
+            if widgets::button_ex(
+                ui,
+                Kind::Primary,
+                Some(ph::PLUS),
+                app.t(T::CreateRoom),
+                Some(w),
+                true,
+            )
+            .clicked()
+            {
                 app.ui.create.invite = None;
                 app.go(Screen::CreateRoom);
             }
@@ -84,13 +117,25 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
                 ui.horizontal(|ui| {
                     widgets::avatar(ui, &r.creator.name, 32.0, None);
                     ui.vertical(|ui| {
-                        ui.label(egui::RichText::new(fmt(app.t(T::InvitesYou), &[&r.creator.name])).strong());
+                        ui.label(
+                            egui::RichText::new(fmt(app.t(T::InvitesYou), &[&r.creator.name]))
+                                .strong(),
+                        );
                         widgets::small(ui, &super::rooms::room_summary(app, r));
                     });
                 });
                 ui.add_space(SP_S);
                 ui.horizontal(|ui| {
-                    if widgets::button_ex(ui, Kind::Primary, Some(ph::CHECK), app.t(T::Accept), None, true).clicked() {
+                    if widgets::button_ex(
+                        ui,
+                        Kind::Primary,
+                        Some(ph::CHECK),
+                        app.t(T::Accept),
+                        None,
+                        true,
+                    )
+                    .clicked()
+                    {
                         app.join_room(&r.id);
                     }
                     if widgets::secondary(ui, app.t(T::Decline)).clicked() {
@@ -105,7 +150,9 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
     // Games
     let me = app.store.me_id().to_string();
     let games = app.store.active.clone();
-    let (mine, theirs): (Vec<_>, Vec<_>) = games.into_iter().partition(|g| g.color_of_summary(&me) == Some(g.side_to_move()));
+    let (mine, theirs): (Vec<_>, Vec<_>) = games
+        .into_iter()
+        .partition(|g| g.color_of_summary(&me) == Some(g.side_to_move()));
     if !mine.is_empty() {
         ui.add_space(SP_L);
         widgets::section(ui, app.t(T::YourTurnGames));

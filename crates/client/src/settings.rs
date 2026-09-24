@@ -38,7 +38,12 @@ pub enum BoardTheme {
 }
 
 impl BoardTheme {
-    pub const ALL: [BoardTheme; 4] = [BoardTheme::Walnut, BoardTheme::Forest, BoardTheme::Ocean, BoardTheme::Slate];
+    pub const ALL: [BoardTheme; 4] = [
+        BoardTheme::Walnut,
+        BoardTheme::Forest,
+        BoardTheme::Ocean,
+        BoardTheme::Slate,
+    ];
 }
 
 /// Actions that can be bound to keys.
@@ -87,15 +92,28 @@ pub struct KeyBinding {
 
 impl KeyBinding {
     pub fn new(key: &str, ctrl: bool, shift: bool, alt: bool) -> Self {
-        KeyBinding { key: key.to_string(), ctrl, shift, alt }
+        KeyBinding {
+            key: key.to_string(),
+            ctrl,
+            shift,
+            alt,
+        }
     }
     pub fn label(&self) -> String {
         let mut s = String::new();
         if self.ctrl {
-            s.push_str(if cfg!(target_os = "macos") { "⌘ " } else { "Ctrl+" });
+            s.push_str(if cfg!(target_os = "macos") {
+                "⌘ "
+            } else {
+                "Ctrl+"
+            });
         }
         if self.alt {
-            s.push_str(if cfg!(target_os = "macos") { "⌥ " } else { "Alt+" });
+            s.push_str(if cfg!(target_os = "macos") {
+                "⌥ "
+            } else {
+                "Alt+"
+            });
         }
         if self.shift {
             s.push_str("Shift+");
@@ -139,7 +157,11 @@ pub struct ModeSizes {
 
 impl Default for ModeSizes {
     fn default() -> Self {
-        ModeSizes { full: [1120.0, 740.0], compact: [400.0, 500.0], mini: [300.0, 330.0] }
+        ModeSizes {
+            full: [1120.0, 740.0],
+            compact: [400.0, 500.0],
+            mini: [300.0, 330.0],
+        }
     }
 }
 
@@ -222,7 +244,8 @@ pub fn config_dir() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("POCKET_CHESS_CONFIG_DIR") {
         return Some(PathBuf::from(p));
     }
-    directories::ProjectDirs::from("org", "PocketChess", "PocketChess").map(|d| d.config_dir().to_path_buf())
+    directories::ProjectDirs::from("org", "PocketChess", "PocketChess")
+        .map(|d| d.config_dir().to_path_buf())
 }
 
 impl Settings {
@@ -231,7 +254,9 @@ impl Settings {
     }
 
     pub fn load() -> Settings {
-        let Some(path) = Self::path() else { return Settings::default() };
+        let Some(path) = Self::path() else {
+            return Settings::default();
+        };
         match std::fs::read_to_string(&path) {
             Ok(s) => match serde_json::from_str::<Settings>(&s) {
                 Ok(mut st) => {
@@ -320,7 +345,9 @@ pub fn normalize_server_url(input: &str) -> Option<String> {
         let host = s.split(['/', ':']).next().unwrap_or("");
         let local = host == "localhost"
             || host.parse::<std::net::IpAddr>().is_ok_and(|ip| match ip {
-                std::net::IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local(),
+                std::net::IpAddr::V4(v4) => {
+                    v4.is_private() || v4.is_loopback() || v4.is_link_local()
+                }
                 std::net::IpAddr::V6(v6) => v6.is_loopback(),
             })
             || host.ends_with(".local")
@@ -338,7 +365,11 @@ pub fn normalize_server_url(input: &str) -> Option<String> {
     if host.is_empty() {
         return None;
     }
-    let path = if path.is_empty() || path == "/" { "/ws".to_string() } else { path.to_string() };
+    let path = if path.is_empty() || path == "/" {
+        "/ws".to_string()
+    } else {
+        path.to_string()
+    };
     Some(format!("{scheme}://{host}{path}"))
 }
 
@@ -348,12 +379,30 @@ mod tests {
 
     #[test]
     fn server_url_normalization() {
-        assert_eq!(normalize_server_url("chess.example.com").unwrap(), "wss://chess.example.com/ws");
-        assert_eq!(normalize_server_url("https://chess.example.com/").unwrap(), "wss://chess.example.com/ws");
-        assert_eq!(normalize_server_url("localhost:7878").unwrap(), "ws://localhost:7878/ws");
-        assert_eq!(normalize_server_url("192.168.1.5:7878").unwrap(), "ws://192.168.1.5:7878/ws");
-        assert_eq!(normalize_server_url("ws://10.0.0.2:7878/ws").unwrap(), "ws://10.0.0.2:7878/ws");
-        assert_eq!(normalize_server_url("wss://x.org/custom").unwrap(), "wss://x.org/custom");
+        assert_eq!(
+            normalize_server_url("chess.example.com").unwrap(),
+            "wss://chess.example.com/ws"
+        );
+        assert_eq!(
+            normalize_server_url("https://chess.example.com/").unwrap(),
+            "wss://chess.example.com/ws"
+        );
+        assert_eq!(
+            normalize_server_url("localhost:7878").unwrap(),
+            "ws://localhost:7878/ws"
+        );
+        assert_eq!(
+            normalize_server_url("192.168.1.5:7878").unwrap(),
+            "ws://192.168.1.5:7878/ws"
+        );
+        assert_eq!(
+            normalize_server_url("ws://10.0.0.2:7878/ws").unwrap(),
+            "ws://10.0.0.2:7878/ws"
+        );
+        assert_eq!(
+            normalize_server_url("wss://x.org/custom").unwrap(),
+            "wss://x.org/custom"
+        );
         assert!(normalize_server_url("").is_none());
         assert!(normalize_server_url("a b").is_none());
     }

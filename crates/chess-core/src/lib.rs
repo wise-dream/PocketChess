@@ -261,7 +261,11 @@ impl UciMove {
             Some(b'n') => Some(PieceKind::Knight),
             Some(_) => return None,
         };
-        Some(UciMove { from, to, promotion })
+        Some(UciMove {
+            from,
+            to,
+            promotion,
+        })
     }
 }
 
@@ -408,7 +412,10 @@ impl Game {
     pub fn piece_at(&self, ply: usize, sq: Sq) -> Option<(Color, PieceKind)> {
         let b = self.board_at(ply);
         let s = to_cozy_sq(sq);
-        Some((Color::from_cozy(b.color_on(s)?), PieceKind::from_cozy(b.piece_on(s)?)))
+        Some((
+            Color::from_cozy(b.color_on(s)?),
+            PieceKind::from_cozy(b.piece_on(s)?),
+        ))
     }
 
     /// All legal moves in standard UCI form.
@@ -430,7 +437,12 @@ impl Game {
 
     /// Legal destinations from `from` (UCI form, promotions collapsed).
     pub fn legal_targets(&self, from: Sq) -> Vec<Sq> {
-        let mut v: Vec<Sq> = self.legal_moves().into_iter().filter(|m| m.from == from).map(|m| m.to).collect();
+        let mut v: Vec<Sq> = self
+            .legal_moves()
+            .into_iter()
+            .filter(|m| m.from == from)
+            .map(|m| m.to)
+            .collect();
         v.sort_unstable();
         v.dedup();
         v
@@ -438,7 +450,9 @@ impl Game {
 
     /// Whether moving `from`→`to` is a promotion (requires choosing a piece).
     pub fn is_promotion(&self, from: Sq, to: Sq) -> bool {
-        self.legal_moves().iter().any(|m| m.from == from && m.to == to && m.promotion.is_some())
+        self.legal_moves()
+            .iter()
+            .any(|m| m.from == from && m.to == to && m.promotion.is_some())
     }
 
     /// Plays a move in standard UCI. Returns the played move.
@@ -459,7 +473,8 @@ impl Game {
         let moved = self.board.piece_on(mv.from);
         let capture = self.board.color_on(mv.to) == Some(!self.board.side_to_move())
             || (moved == Some(Piece::Pawn) && mv.from.file() != mv.to.file());
-        let castle = moved == Some(Piece::King) && self.board.color_on(mv.to) == Some(self.board.side_to_move());
+        let castle = moved == Some(Piece::King)
+            && self.board.color_on(mv.to) == Some(self.board.side_to_move());
         let reset = capture || moved == Some(Piece::Pawn);
         self.board.play_unchecked(mv);
         self.halfmoves = if reset { 0 } else { self.halfmoves + 1 };
@@ -499,12 +514,23 @@ impl Game {
         let stm = self.side_to_move();
         if !self.has_legal_moves() {
             return Some(if self.in_check() {
-                Outcome { result: GameResult::win_for(stm.opposite()), reason: EndReason::Checkmate }
+                Outcome {
+                    result: GameResult::win_for(stm.opposite()),
+                    reason: EndReason::Checkmate,
+                }
             } else {
-                Outcome { result: GameResult::Draw, reason: EndReason::Stalemate }
+                Outcome {
+                    result: GameResult::Draw,
+                    reason: EndReason::Stalemate,
+                }
             });
         }
-        let draw = |reason| Some(Outcome { result: GameResult::Draw, reason });
+        let draw = |reason| {
+            Some(Outcome {
+                result: GameResult::Draw,
+                reason,
+            })
+        };
         if is_dead_position(&self.board) {
             return draw(EndReason::DeadPosition);
         }
@@ -571,7 +597,7 @@ impl Game {
         for (i, m) in self.moves.iter().enumerate() {
             let idx = i + first_black as usize;
             let mut tok = String::new();
-            if idx % 2 == 0 {
+            if idx.is_multiple_of(2) {
                 tok.push_str(&format!("{}. ", start_no + idx / 2));
             } else if i == 0 {
                 tok.push_str(&format!("{}... ", start_no + idx / 2));
@@ -658,7 +684,8 @@ fn can_possibly_mate(b: &Board, color: cozy_chess::Color) -> bool {
         // Bishops only: impossible if all bishops on the board share one colour
         // and the opponent has nothing but those bishops.
         let all_b = b.pieces(Piece::Bishop);
-        let one_colour = (all_b & BitBoard::LIGHT_SQUARES).is_empty() || (all_b & BitBoard::DARK_SQUARES).is_empty();
+        let one_colour = (all_b & BitBoard::LIGHT_SQUARES).is_empty()
+            || (all_b & BitBoard::DARK_SQUARES).is_empty();
         let opp_only_bishops = (opp_non_king & !b.pieces(Piece::Bishop)).is_empty();
         return !(one_colour && opp_only_bishops);
     }

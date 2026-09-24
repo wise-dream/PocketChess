@@ -6,12 +6,17 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 pub fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 pub fn random_code(len: usize) -> String {
     let mut rng = rand::rng();
-    (0..len).map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char).collect()
+    (0..len)
+        .map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char)
+        .collect()
 }
 
 /// 26 characters × 5 bits = 130 bits of entropy.
@@ -40,7 +45,12 @@ pub struct TokenBucket {
 
 impl TokenBucket {
     pub fn new(capacity: f64, per_sec: f64) -> Self {
-        TokenBucket { capacity, tokens: capacity, per_sec, last: Instant::now() }
+        TokenBucket {
+            capacity,
+            tokens: capacity,
+            per_sec,
+            last: Instant::now(),
+        }
     }
     pub fn take(&mut self) -> bool {
         let now = Instant::now();

@@ -5,7 +5,10 @@ use tracing_subscriber::EnvFilter;
 
 fn main() -> eframe::Result {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn,client=info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| EnvFilter::new("warn,client=info")),
+        )
         .init();
     if std::env::args().any(|a| a == "--version" || a == "-V") {
         println!("pocket-chess {}", env!("CARGO_PKG_VERSION"));
@@ -13,7 +16,11 @@ fn main() -> eframe::Result {
     }
     let settings = Settings::load();
     let size = settings.sizes.get(settings.view_mode);
-    let icon = egui::IconData { rgba: client::pieces::app_icon_rgba(128), width: 128, height: 128 };
+    let icon = egui::IconData {
+        rgba: client::pieces::app_icon_rgba(128),
+        width: 128,
+        height: 128,
+    };
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Pocket Chess")
         .with_app_id("pocket-chess")
@@ -32,5 +39,9 @@ fn main() -> eframe::Result {
         persistence_path: client::settings::config_dir().map(|d| d.join("window.ron")),
         ..Default::default()
     };
-    eframe::run_native("Pocket Chess", options, Box::new(move |cc| Ok(Box::new(client::EframeApp::new(cc, settings)))))
+    eframe::run_native(
+        "Pocket Chess",
+        options,
+        Box::new(move |cc| Ok(Box::new(client::EframeApp::new(cc, settings)))),
+    )
 }

@@ -47,8 +47,18 @@ impl Default for PieceSet {
 impl PieceSet {
     pub fn new() -> PieceSet {
         let opts = usvg::Options::default();
-        let trees = SVGS.iter().map(|d| usvg::Tree::from_data(d, &opts, &usvg::Resolvers::default()).expect("bundled piece SVG is valid")).collect();
-        PieceSet { trees, px: 0, textures: Vec::new() }
+        let trees = SVGS
+            .iter()
+            .map(|d| {
+                usvg::Tree::from_data(d, &opts, &usvg::Resolvers::default())
+                    .expect("bundled piece SVG is valid")
+            })
+            .collect();
+        PieceSet {
+            trees,
+            px: 0,
+            textures: Vec::new(),
+        }
     }
 
     /// Quantised raster size: avoids re-rendering on every pixel of a window resize.
@@ -58,7 +68,13 @@ impl PieceSet {
     }
 
     /// Texture for a piece rendered for a square of `px` physical pixels.
-    pub fn texture(&mut self, ctx: &egui::Context, color: Color, kind: PieceKind, px: f32) -> egui::TextureId {
+    pub fn texture(
+        &mut self,
+        ctx: &egui::Context,
+        color: Color,
+        kind: PieceKind,
+        px: f32,
+    ) -> egui::TextureId {
         let q = Self::quantize(px);
         if q != self.px || self.textures.is_empty() {
             self.px = q;
@@ -66,7 +82,13 @@ impl PieceSet {
                 .trees
                 .iter()
                 .enumerate()
-                .map(|(i, t)| ctx.load_texture(format!("piece-{i}"), render(t, q, q), TextureOptions::LINEAR))
+                .map(|(i, t)| {
+                    ctx.load_texture(
+                        format!("piece-{i}"),
+                        render(t, q, q),
+                        TextureOptions::LINEAR,
+                    )
+                })
                 .collect();
         }
         self.textures[index(color, kind)].id()
@@ -104,11 +126,26 @@ pub fn app_icon_rgba(size: u32) -> Vec<u8> {
     let mut paint = tiny_skia::Paint::default();
     paint.set_color_rgba8(0x2E, 0x6B, 0x5A, 0xFF);
     paint.anti_alias = true;
-    pixmap.fill_path(&path, &paint, tiny_skia::FillRule::Winding, tiny_skia::Transform::identity(), None);
-    let tree = usvg::Tree::from_data(SVGS[1], &usvg::Options::default(), &usvg::Resolvers::default()).expect("knight svg");
+    pixmap.fill_path(
+        &path,
+        &paint,
+        tiny_skia::FillRule::Winding,
+        tiny_skia::Transform::identity(),
+        None,
+    );
+    let tree = usvg::Tree::from_data(
+        SVGS[1],
+        &usvg::Options::default(),
+        &usvg::Resolvers::default(),
+    )
+    .expect("knight svg");
     let k = s * 0.80 / tree.size().width();
     let off = s * 0.10;
-    resvg::render(&tree, tiny_skia::Transform::from_row(k, 0.0, 0.0, k, off, off - s * 0.01), &mut pixmap.as_mut());
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_row(k, 0.0, 0.0, k, off, off - s * 0.01),
+        &mut pixmap.as_mut(),
+    );
     // Un-premultiply.
     let mut out = Vec::with_capacity((size * size * 4) as usize);
     for p in pixmap.pixels() {

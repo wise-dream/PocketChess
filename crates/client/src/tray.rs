@@ -34,7 +34,12 @@ impl Tray {
         let menu = Menu::new();
         menu.append(&show_item).ok()?;
         menu.append(&quit_item).ok()?;
-        let icon = match TrayIconBuilder::new().with_tooltip("Pocket Chess").with_icon(icon).with_menu(Box::new(menu)).build() {
+        let icon = match TrayIconBuilder::new()
+            .with_tooltip("Pocket Chess")
+            .with_icon(icon)
+            .with_menu(Box::new(menu))
+            .build()
+        {
             Ok(i) => i,
             Err(e) => {
                 tracing::info!("system tray unavailable: {e}");
@@ -50,12 +55,26 @@ impl Tray {
         })));
         let c2 = ctx.clone();
         TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
-            if matches!(e, TrayIconEvent::Click { button: tray_icon::MouseButton::Left, button_state: tray_icon::MouseButtonState::Up, .. } | TrayIconEvent::DoubleClick { .. }) {
+            if matches!(
+                e,
+                TrayIconEvent::Click {
+                    button: tray_icon::MouseButton::Left,
+                    button_state: tray_icon::MouseButtonState::Up,
+                    ..
+                } | TrayIconEvent::DoubleClick { .. }
+            ) {
                 let _ = tx.send(TrayMsg::Click);
                 c2.request_repaint();
             }
         }));
-        Some(Tray { show_id: show_item.id().clone(), quit_id: quit_item.id().clone(), _icon: icon, rx, show_item, quit_item })
+        Some(Tray {
+            show_id: show_item.id().clone(),
+            quit_id: quit_item.id().clone(),
+            _icon: icon,
+            rx,
+            show_item,
+            quit_item,
+        })
     }
 
     pub fn set_labels(&self, show: &str, quit: &str) {

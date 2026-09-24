@@ -4,7 +4,9 @@ use crate::pieces::PieceSet;
 use crate::store::Anim;
 use crate::theme::BoardColors;
 use chess_core::{Color, Game, PieceKind, Sq, UciMove};
-use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2};
+use egui::{
+    Align2, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2, pos2, vec2,
+};
 
 pub const ANIM_SECS: f64 = 0.16;
 
@@ -49,7 +51,10 @@ fn sq_rect(board: Rect, sq: Sq, o: Color) -> Rect {
         Color::White => (f, 7 - r),
         Color::Black => (7 - f, r),
     };
-    Rect::from_min_size(pos2(board.min.x + col as f32 * s, board.min.y + row as f32 * s), Vec2::splat(s))
+    Rect::from_min_size(
+        pos2(board.min.x + col as f32 * s, board.min.y + row as f32 * s),
+        Vec2::splat(s),
+    )
 }
 
 fn sq_at(board: Rect, p: Pos2, o: Color) -> Option<Sq> {
@@ -76,7 +81,12 @@ pub fn fit_board(avail: Rect, ppp: f32) -> Rect {
     Rect::from_min_size(min, Vec2::splat(side))
 }
 
-pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInput<'_>) -> BoardOutput {
+pub fn show(
+    ui: &mut egui::Ui,
+    rect: Rect,
+    pieces: &mut PieceSet,
+    inp: BoardInput<'_>,
+) -> BoardOutput {
     let ctx = ui.ctx().clone();
     let ppp = ctx.pixels_per_point();
     let mut mem: Mem = ctx.data(|d| d.get_temp(inp.id)).unwrap_or_default();
@@ -90,65 +100,84 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
     let resp = ui.interact(rect, inp.id.with("area"), Sense::click_and_drag());
     let painter = ui.painter_at(rect.expand(2.0));
     let c = inp.colors;
-    let mut out = BoardOutput { mv: None, dragged: false };
+    let mut out = BoardOutput {
+        mv: None,
+        dragged: false,
+    };
 
     let own_piece = |s: Sq| -> bool {
         movable.is_some_and(|m| inp.game.piece_at(inp.ply, s).is_some_and(|(pc, _)| pc == m))
     };
-    let targets_for = |s: Sq| -> Vec<Sq> { if movable.is_some() { inp.game.legal_targets(s) } else { Vec::new() } };
+    let targets_for = |s: Sq| -> Vec<Sq> {
+        if movable.is_some() {
+            inp.game.legal_targets(s)
+        } else {
+            Vec::new()
+        }
+    };
 
     // ---------------------------------------------------------------- input
-    let try_move = |mem: &mut Mem, from: Sq, to: Sq, dragged: bool, out: &mut BoardOutput| -> bool {
-        if !targets_for(from).contains(&to) {
-            return false;
-        }
-        if inp.game.is_promotion(from, to) {
-            mem.promo = Some((from, to));
-        } else {
-            out.mv = Some(UciMove { from, to, promotion: None });
-            out.dragged = dragged;
-        }
-        mem.selected = None;
-        true
-    };
+    let try_move =
+        |mem: &mut Mem, from: Sq, to: Sq, dragged: bool, out: &mut BoardOutput| -> bool {
+            if !targets_for(from).contains(&to) {
+                return false;
+            }
+            if inp.game.is_promotion(from, to) {
+                mem.promo = Some((from, to));
+            } else {
+                out.mv = Some(UciMove {
+                    from,
+                    to,
+                    promotion: None,
+                });
+                out.dragged = dragged;
+            }
+            mem.selected = None;
+            true
+        };
 
     if let Some((from, to)) = mem.promo {
         // Promotion picker consumes the next click.
         if resp.clicked() {
-            let picked = resp.interact_pointer_pos().and_then(|p| promo_choice(rect, to, o, p));
+            let picked = resp
+                .interact_pointer_pos()
+                .and_then(|p| promo_choice(rect, to, o, p));
             if let Some(kind) = picked {
-                out.mv = Some(UciMove { from, to, promotion: Some(kind) });
+                out.mv = Some(UciMove {
+                    from,
+                    to,
+                    promotion: Some(kind),
+                });
             }
             mem.promo = None;
         }
     } else if movable.is_some() {
-        if resp.drag_started() {
-            if let Some(s) = resp.interact_pointer_pos().and_then(|p| sq_at(rect, p, o))
-                && own_piece(s)
+        if resp.drag_started()
+            && let Some(s) = resp.interact_pointer_pos().and_then(|p| sq_at(rect, p, o))
+            && own_piece(s)
+        {
+            mem.drag_from = Some(s);
+            mem.selected = Some(s);
+        }
+        if resp.drag_stopped()
+            && let Some(from) = mem.drag_from.take()
+        {
+            let to = ctx.pointer_latest_pos().and_then(|p| sq_at(rect, p, o));
+            if let Some(to) = to
+                && to != from
+                && !try_move(&mut mem, from, to, true, &mut out)
             {
-                mem.drag_from = Some(s);
-                mem.selected = Some(s);
+                mem.selected = None;
             }
         }
-        if resp.drag_stopped() {
-            if let Some(from) = mem.drag_from.take() {
-                let to = ctx.pointer_latest_pos().and_then(|p| sq_at(rect, p, o));
-                if let Some(to) = to
-                    && to != from
-                    && !try_move(&mut mem, from, to, true, &mut out)
-                {
-                    mem.selected = None;
-                }
-            }
-        }
-        if resp.clicked() {
-            if let Some(s) = resp.interact_pointer_pos().and_then(|p| sq_at(rect, p, o)) {
-                let selected = mem.selected;
-                match selected {
-                    Some(sel) if sel == s => mem.selected = None,
-                    Some(sel) if try_move(&mut mem, sel, s, false, &mut out) => {}
-                    _ => mem.selected = if own_piece(s) { Some(s) } else { None },
-                }
+        if resp.clicked()
+            && let Some(s) = resp.interact_pointer_pos().and_then(|p| sq_at(rect, p, o))
+        {
+            let selected = mem.selected;
+            match selected {
+                Some(sel) if sel == s => mem.selected = None,
+                Some(sel) if try_move(&mut mem, sel, s, false, &mut out) => {}
+                _ => mem.selected = if own_piece(s) { Some(s) } else { None },
             }
         }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -159,7 +188,12 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
         let hover_sq = ctx.pointer_hover_pos().and_then(|p| sq_at(rect, p, o));
         if mem.drag_from.is_some() {
             ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
-        } else if hover_sq.is_some_and(|s| own_piece(s) || mem.selected.is_some_and(|sel| targets_for(sel).contains(&s))) {
+        } else if hover_sq.is_some_and(|s| {
+            own_piece(s)
+                || mem
+                    .selected
+                    .is_some_and(|sel| targets_for(sel).contains(&s))
+        }) {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         }
     }
@@ -186,7 +220,11 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
         // Soft radial glow approximated by concentric circles.
         for i in 0..6 {
             let t = i as f32 / 6.0;
-            painter.circle_filled(r_.center(), sq * (0.62 - t * 0.38), c.check.gamma_multiply(0.18 + t * 0.12));
+            painter.circle_filled(
+                r_.center(),
+                sq * (0.62 - t * 0.38),
+                c.check.gamma_multiply(0.18 + t * 0.12),
+            );
         }
     }
     if let Some(sel) = mem.selected {
@@ -206,12 +244,32 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
             };
             let br = sq_rect(rect, bottom_sq, o);
             let (bf, brk) = file_rank(bottom_sq);
-            let col = if (bf + brk) % 2 == 1 { c.coord_on_light } else { c.coord_on_dark };
-            painter.text(br.right_bottom() + vec2(-sq * 0.06, -sq * 0.02), Align2::RIGHT_BOTTOM, ((b'a' + bf) as char).to_string(), font.clone(), col);
+            let col = if (bf + brk) % 2 == 1 {
+                c.coord_on_light
+            } else {
+                c.coord_on_dark
+            };
+            painter.text(
+                br.right_bottom() + vec2(-sq * 0.06, -sq * 0.02),
+                Align2::RIGHT_BOTTOM,
+                ((b'a' + bf) as char).to_string(),
+                font.clone(),
+                col,
+            );
             let lr = sq_rect(rect, left_sq, o);
             let (lf, lrk) = file_rank(left_sq);
-            let col = if (lf + lrk) % 2 == 1 { c.coord_on_light } else { c.coord_on_dark };
-            painter.text(lr.left_top() + vec2(sq * 0.06, sq * 0.04), Align2::LEFT_TOP, ((b'1' + lrk) as char).to_string(), font.clone(), col);
+            let col = if (lf + lrk) % 2 == 1 {
+                c.coord_on_light
+            } else {
+                c.coord_on_dark
+            };
+            painter.text(
+                lr.left_top() + vec2(sq * 0.06, sq * 0.04),
+                Align2::LEFT_TOP,
+                ((b'1' + lrk) as char).to_string(),
+                font.clone(),
+                col,
+            );
         }
     }
 
@@ -231,12 +289,16 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
 
     // ---------------------------------------------------------------- pieces
     let now = ctx.input(|i| i.time);
-    let anim = inp.anim.filter(|a| a.ply == inp.ply && now - a.start < ANIM_SECS && now >= a.start);
+    let anim = inp
+        .anim
+        .filter(|a| a.ply == inp.ply && now - a.start < ANIM_SECS && now >= a.start);
     let px = sq * ppp;
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     let dragging = mem.drag_from.filter(|_| resp.dragged());
     for s in 0..64u8 {
-        let Some((pc, kind)) = inp.game.piece_at(inp.ply, s) else { continue };
+        let Some((pc, kind)) = inp.game.piece_at(inp.ply, s) else {
+            continue;
+        };
         if dragging == Some(s) || anim.is_some_and(|a| a.to == s) {
             continue;
         }
@@ -252,7 +314,12 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
         let to = sq_rect(rect, a.to, o).min;
         let p = from + (to - from) * e;
         let tex = pieces.texture(&ctx, pc, kind, px);
-        painter.image(tex, Rect::from_min_size(p, Vec2::splat(sq)), uv, Color32::WHITE);
+        painter.image(
+            tex,
+            Rect::from_min_size(p, Vec2::splat(sq)),
+            uv,
+            Color32::WHITE,
+        );
         ctx.request_repaint();
     }
     if let Some(from) = dragging
@@ -261,16 +328,27 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
     {
         if let Some(t) = sq_at(rect, p, o) {
             let r_ = sq_rect(rect, t, o);
-            painter.rect_stroke(r_.shrink(1.0), 0.0, Stroke::new((sq * 0.05).max(2.0), Color32::from_white_alpha(170)), StrokeKind::Inside);
+            painter.rect_stroke(
+                r_.shrink(1.0),
+                0.0,
+                Stroke::new((sq * 0.05).max(2.0), Color32::from_white_alpha(170)),
+                StrokeKind::Inside,
+            );
         }
         let size = sq * 1.08;
         let tex = pieces.texture(&ctx, pc, kind, px);
-        ui.painter().clone().with_layer_id(egui::LayerId::new(egui::Order::Tooltip, inp.id.with("drag"))).image(
-            tex,
-            Rect::from_center_size(p, Vec2::splat(size)),
-            uv,
-            Color32::WHITE,
-        );
+        ui.painter()
+            .clone()
+            .with_layer_id(egui::LayerId::new(
+                egui::Order::Tooltip,
+                inp.id.with("drag"),
+            ))
+            .image(
+                tex,
+                Rect::from_center_size(p, Vec2::splat(size)),
+                uv,
+                Color32::WHITE,
+            );
     }
 
     // ---------------------------------------------------------------- promotion picker
@@ -280,7 +358,15 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
         for (i, kind) in PROMO.iter().enumerate() {
             let r_ = promo_rect(rect, to, o, i);
             let hovered = ctx.pointer_hover_pos().is_some_and(|p| r_.contains(p));
-            painter.circle_filled(r_.center(), sq * 0.48, if hovered { Color32::from_gray(250) } else { Color32::from_gray(225) });
+            painter.circle_filled(
+                r_.center(),
+                sq * 0.48,
+                if hovered {
+                    Color32::from_gray(250)
+                } else {
+                    Color32::from_gray(225)
+                },
+            );
             let tex = pieces.texture(&ctx, color, *kind, px);
             painter.image(tex, r_.shrink(sq * 0.06), uv, Color32::WHITE);
         }
@@ -290,7 +376,12 @@ pub fn show(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, inp: BoardInpu
     out
 }
 
-const PROMO: [PieceKind; 4] = [PieceKind::Queen, PieceKind::Knight, PieceKind::Rook, PieceKind::Bishop];
+const PROMO: [PieceKind; 4] = [
+    PieceKind::Queen,
+    PieceKind::Knight,
+    PieceKind::Rook,
+    PieceKind::Bishop,
+];
 
 fn promo_rect(board: Rect, to: Sq, o: Color, i: usize) -> Rect {
     let base = sq_rect(board, to, o);
@@ -302,7 +393,9 @@ fn promo_rect(board: Rect, to: Sq, o: Color, i: usize) -> Rect {
 }
 
 fn promo_choice(board: Rect, to: Sq, o: Color, p: Pos2) -> Option<PieceKind> {
-    (0..4).find(|&i| promo_rect(board, to, o, i).contains(p)).map(|i| PROMO[i])
+    (0..4)
+        .find(|&i| promo_rect(board, to, o, i).contains(p))
+        .map(|i| PROMO[i])
 }
 
 /// Rounded corners only on the board's outer corners.
@@ -329,10 +422,19 @@ fn corner_for(board: Rect, r: Rect) -> CornerRadius {
 }
 
 /// Small non-interactive board for list thumbnails.
-pub fn thumbnail(ui: &mut egui::Ui, rect: Rect, pieces: &mut PieceSet, fen: &str, colors: BoardColors, o: Color) {
+pub fn thumbnail(
+    ui: &mut egui::Ui,
+    rect: Rect,
+    pieces: &mut PieceSet,
+    fen: &str,
+    colors: BoardColors,
+    o: Color,
+) {
     let painter = ui.painter_at(rect);
     let ctx = ui.ctx().clone();
-    let Ok(game) = Game::from_fen(fen) else { return };
+    let Ok(game) = Game::from_fen(fen) else {
+        return;
+    };
     painter.rect_filled(rect, CornerRadius::same(2), colors.dark);
     let px = rect.width() / 8.0 * ctx.pixels_per_point();
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
