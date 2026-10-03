@@ -98,6 +98,7 @@ pub fn show(
     let o = inp.orientation;
     let sq = rect.width() / 8.0;
     let resp = ui.interact(rect, inp.id.with("area"), Sense::click_and_drag());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Canvas, true, "Chessboard"));
     let painter = ui.painter_at(rect.expand(2.0));
     let c = inp.colors;
     let mut out = BoardOutput {

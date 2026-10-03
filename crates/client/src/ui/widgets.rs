@@ -85,6 +85,12 @@ pub fn button_ex(
             Sense::hover()
         },
     );
+    let a11y = if text.is_empty() {
+        icon.unwrap_or_default()
+    } else {
+        text
+    };
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, a11y));
     if ui.is_rect_visible(rect) {
         let hovered = enabled && resp.hovered();
         let (bg, fg) = colors(p, kind, hovered, enabled);
@@ -147,6 +153,7 @@ pub fn icon_button_sized(
 ) -> Response {
     let p = palette(ui.ctx());
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tooltip));
     if ui.is_rect_visible(rect) {
         let bg = if active {
             p.accent_soft
@@ -222,7 +229,7 @@ pub fn small(ui: &mut Ui, text: &str) -> Response {
 /// Single-line text input with consistent styling.
 pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> Response {
     let p = palette(ui.ctx());
-    egui::Frame::new()
+    let resp = egui::Frame::new()
         .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(R_CONTROL))
@@ -239,7 +246,14 @@ pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> Re
                     .char_limit(64),
             )
         })
-        .inner
+        .inner;
+    // The hint doubles as the field's accessible name (there is no separate label).
+    if !hint.is_empty() {
+        let label = hint.to_string();
+        ui.ctx()
+            .accesskit_node_builder(resp.id, |n| n.set_label(label));
+    }
+    resp
 }
 
 /// Segmented control. Returns true if changed.
@@ -269,6 +283,9 @@ pub fn segmented<V: PartialEq + Copy>(
             Sense::click(),
         );
         let selected = *value == *v;
+        resp.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, *label)
+        });
         if selected {
             ui.painter()
                 .rect_filled(r, CornerRadius::same(R_CONTROL - 2), p.surface);
@@ -315,6 +332,7 @@ pub fn toggle(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
     let p = palette(ui.ctx());
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 28.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *value, label));
     let sw = egui::Rect::from_min_size(
         egui::pos2(rect.right() - 36.0, rect.center().y - 10.0),
         vec2(36.0, 20.0),

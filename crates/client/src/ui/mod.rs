@@ -235,6 +235,8 @@ fn sidebar(app: &mut PocketApp, ui: &mut Ui, rect: Rect, wide: bool) {
         };
         let active = current == screen;
         let (r, resp) = sui.allocate_exact_size(vec2(sui.available_width(), 36.0), Sense::click());
+        let name = app.t(label);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, name));
         let bg = if active {
             p.accent_soft
         } else if resp.hovered() {
@@ -456,6 +458,7 @@ pub fn menu_item(ui: &mut Ui, icon: &str, text: &str, active: bool) -> bool {
     let p = palette(ui.ctx());
     let (r, resp) =
         ui.allocate_exact_size(vec2(ui.available_width().max(180.0), 30.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, text));
     if resp.hovered() {
         ui.painter()
             .rect_filled(r, CornerRadius::same(R_CONTROL), p.surface_alt);
@@ -682,6 +685,7 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> bool {
         .painter()
         .layout_no_wrap(text.to_string(), f.clone(), p.text);
     let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 20.0, 30.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, text));
     let (bg, fg) = if selected {
         (p.accent, p.on_accent)
     } else if resp.hovered() {
