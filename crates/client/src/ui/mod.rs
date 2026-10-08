@@ -415,7 +415,7 @@ fn top_bar(app: &mut PocketApp, ui: &mut Ui, rect: Rect) {
         p.text,
     );
     bui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let resp = widgets::icon_button_sized(ui, ph::LIST, "", 30.0, false);
+        let resp = widgets::icon_button_sized(ui, ph::LIST, app.t(T::MoreActions), 30.0, false);
         egui::Popup::menu(&resp).width(220.0).show(|ui| {
             main_menu(app, ui, &ctx);
         });

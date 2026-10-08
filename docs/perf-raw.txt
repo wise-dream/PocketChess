@@ -1,0 +1,6 @@
+Measured 2026-12-09, Linux 7.2 (Wayland session, clients run via XWayland/X11 + Glow/Mesa),
+Intel i7-12700H (20 threads), release build.
+client binary 20.6 MB, server binary 6.7 MB (stripped, lto=thin)
+client window mapped after launch: 65 / 63 / 64 ms
+client idle (Home screen, connected): 0-1 CPU tick per 30 s (~0.0-0.1% of one core); RSS ~148-156 MiB
+server idle with 2 connected clients: 0.06% CPU, RSS 8.5 MiB

@@ -148,19 +148,38 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
     widgets::section(ui, app.t(T::Server));
     widgets::card(ui, |ui| {
         let w = ui.available_width();
+        // The button gets the width of its label; on narrow windows it shrinks to the icon.
+        let label = app.t(T::Reconnect);
+        let label_w = ui
+            .painter()
+            .layout_no_wrap(
+                label.to_string(),
+                crate::theme::font(crate::theme::FS_BODY),
+                egui::Color32::WHITE,
+            )
+            .size()
+            .x;
+        let btn_w =
+            (label_w + 24.0 + 2.0 * crate::theme::SP_M).min((w * 0.4).max(crate::theme::CONTROL_H));
         ui.horizontal(|ui| {
             let mut s = std::mem::take(&mut app.ui.server_edit);
-            let r = widgets::text_input(ui, &mut s, app.t(T::ServerHint), (w - 150.0).max(100.0));
+            let r = widgets::text_input(
+                ui,
+                &mut s,
+                app.t(T::ServerHint),
+                (w - btn_w - 10.0).max(100.0),
+            );
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             app.ui.server_edit = s;
             if widgets::button_ex(
                 ui,
                 Kind::Secondary,
                 Some(ph::PLUGS_CONNECTED),
-                app.t(T::Reconnect),
-                Some(140.0),
+                label,
+                Some(btn_w),
                 true,
             )
+            .on_hover_text(label)
             .clicked()
                 || enter
             {
