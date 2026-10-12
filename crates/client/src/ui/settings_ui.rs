@@ -337,9 +337,17 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
             app.set_view_mode(&ctx, m);
         }
         ui.add_space(SP_S);
-        let mut top = app.settings.always_on_top;
-        if widgets::toggle(ui, &mut top, tr(l, T::AlwaysOnTop)) {
-            app.toggle_on_top();
+        if app.can_pin() {
+            let mut top = app.settings.always_on_top;
+            if widgets::toggle(ui, &mut top, tr(l, T::AlwaysOnTop)) {
+                app.toggle_on_top();
+            }
+        } else {
+            let mut off = false;
+            ui.add_enabled_ui(false, |ui| {
+                widgets::toggle(ui, &mut off, tr(l, T::AlwaysOnTop))
+            });
+            widgets::small(ui, tr(l, T::OnTopUnsupported));
         }
         let tray_ok = app.tray_supported && app.can_hide();
         if tray_ok {

@@ -724,7 +724,16 @@ impl PocketApp {
         self.mark_settings_dirty();
     }
 
+    /// Wayland gives clients no way to keep a window above others (winit ignores the request).
+    pub fn can_pin(&self) -> bool {
+        !self.wayland
+    }
+
     pub fn toggle_on_top(&mut self) {
+        if !self.can_pin() {
+            self.toast_error(self.t(T::OnTopUnsupported).into());
+            return;
+        }
         self.settings.always_on_top = !self.settings.always_on_top;
         self.mark_settings_dirty();
     }

@@ -335,14 +335,15 @@ fn view_buttons(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
     {
         app.set_view_mode(ctx, ViewMode::Mini);
     }
-    if widgets::icon_button_sized(
-        ui,
-        ph::PUSH_PIN,
-        app.t(T::AlwaysOnTop),
-        30.0,
-        app.settings.always_on_top,
-    )
-    .clicked()
+    if app.can_pin()
+        && widgets::icon_button_sized(
+            ui,
+            ph::PUSH_PIN,
+            app.t(T::AlwaysOnTop),
+            30.0,
+            app.settings.always_on_top,
+        )
+        .clicked()
     {
         app.toggle_on_top();
     }
@@ -352,14 +353,15 @@ fn view_buttons_vertical(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) 
     if widgets::icon_button_sized(ui, ph::ARROWS_IN, app.t(T::ViewCompact), 30.0, false).clicked() {
         app.set_view_mode(ctx, ViewMode::Compact);
     }
-    if widgets::icon_button_sized(
-        ui,
-        ph::PUSH_PIN,
-        app.t(T::AlwaysOnTop),
-        30.0,
-        app.settings.always_on_top,
-    )
-    .clicked()
+    if app.can_pin()
+        && widgets::icon_button_sized(
+            ui,
+            ph::PUSH_PIN,
+            app.t(T::AlwaysOnTop),
+            30.0,
+            app.settings.always_on_top,
+        )
+        .clicked()
     {
         app.toggle_on_top();
     }
@@ -527,12 +529,14 @@ pub fn view_menu_items(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
         app.set_view_mode(ctx, ViewMode::Mini);
         ui.close();
     }
-    if menu_item(
-        ui,
-        ph::PUSH_PIN,
-        app.t(T::AlwaysOnTop),
-        app.settings.always_on_top,
-    ) {
+    if app.can_pin()
+        && menu_item(
+            ui,
+            ph::PUSH_PIN,
+            app.t(T::AlwaysOnTop),
+            app.settings.always_on_top,
+        )
+    {
         app.toggle_on_top();
         ui.close();
     }
