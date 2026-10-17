@@ -128,7 +128,10 @@ fn player_strip(app: &PocketApp, ui: &mut Ui, rect: Rect, id: &str, color: Color
         let text = format_clock(ms);
         let f = font_bold(if size >= 30.0 { 17.0 } else { 14.0 });
         let g = ui.painter().layout_no_wrap(text.clone(), f.clone(), p.text);
-        let w = g.size().x + 18.0;
+        // Width from a template of the same length, so the box does not twitch as digits change.
+        let template: String = text.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect();
+        let tw = ui.painter().layout_no_wrap(template, f.clone(), p.text).size().x;
+        let w = g.size().x.max(tw) + 18.0;
         let h = (size + 4.0).min(rect.height());
         let r = Rect::from_min_max(pos2(right - w, cy - h / 2.0), pos2(right, cy + h / 2.0));
         let (bg, fg) = if running && ms < 20_000 {
