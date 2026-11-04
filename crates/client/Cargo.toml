@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+description = "Play chess online with friends: correspondence or with a clock"
 
 [[bin]]
 name = "pocket-chess"
@@ -61,5 +62,5 @@ assets = [
     ["target/release/pocket-chess", "usr/bin/", "755"],
     ["../../packaging/linux/pocket-chess.desktop", "usr/share/applications/", "644"],
     ["../../packaging/icons/pocket-chess-256.png", "usr/share/icons/hicolor/256x256/apps/pocket-chess.png", "644"],
-    ["../../assets/pieces/LICENSE.md", "usr/share/doc/pocket-chess/PIECES-LICENSE.md", "644"],
+    ["../../assets/pieces/cburnett/LICENSE.md", "usr/share/doc/pocket-chess/PIECES-LICENSE.md", "644"],
 ]

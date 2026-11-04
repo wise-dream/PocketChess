@@ -112,5 +112,5 @@ GitHub Actions (`.github/workflows/release.yml`, по тегу `v*` или вр�
 
 ## Лицензии
 
-Код — MIT OR Apache-2.0. Фигуры — cburnett (Wikimedia Commons, BSD), см. `assets/pieces/LICENSE.md`.
+Код — MIT OR Apache-2.0. Фигуры — cburnett (Wikimedia Commons, BSD), см. `assets/pieces/cburnett/LICENSE.md`.
 Шрифт Inter — SIL OFL 1.1. Иконки — Phosphor (MIT).
