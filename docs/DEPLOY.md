@@ -43,12 +43,33 @@ cd deploy && docker compose -f docker-compose.local.yml up -d --build
 В клиентах указывается `192.168.x.y:7878`. Не выставляйте такой сервер в интернет без TLS:
 ключ профиля передаётся при подключении.
 
-## Вариант 3: nginx
+## Вариант 3: nginx уже стоит на сервере
 
-Пример конфигурации — `deploy/nginx.conf.example` (сертификаты через certbot). Важно:
-проксировать заголовки `Upgrade`/`Connection`, увеличить `proxy_read_timeout`
-(соединения долгоживущие; клиент шлёт ping каждые 15 с) и запустить сервер с `POCKET_TRUST_PROXY=true`,
-слушающим только `127.0.0.1`.
+Caddy не нужен (nginx и так занимает порты 80/443). Сервер слушает только `127.0.0.1:7878`,
+снаружи к нему ходят через nginx.
+
+```sh
+git clone https://github.com/wise-dream/PocketChess.git && cd PocketChess/deploy
+sudo docker compose -f docker-compose.nginx.yml up -d --build
+curl http://127.0.0.1:7878/health                      # → ok
+
+# сайт в nginx (в файле замените домен, если он другой)
+sudo cp nginx-chess.conf /etc/nginx/sites-available/chess.wise-dream.site
+sudo ln -s /etc/nginx/sites-available/chess.wise-dream.site /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+
+# HTTPS-сертификат Let's Encrypt (certbot сам допишет 443 и редирект)
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d chess.wise-dream.site
+
+curl https://chess.wise-dream.site/health              # → ok
+```
+
+Важное в конфиге (`deploy/nginx-chess.conf`): заголовки `Upgrade`/`Connection` для WebSocket,
+`proxy_read_timeout 1h` для долгих соединений и `X-Forwarded-For $remote_addr` (перезапись, а не
+добавление — сервер с `POCKET_TRUST_PROXY=true` берёт IP клиента из этого заголовка для лимитов).
+Для бэкапа в этом варианте: `./backup.sh` работает так же, указав compose-файл:
+`COMPOSE_FILE=docker-compose.nginx.yml ./backup.sh`.
 
 ## Резервное копирование
 

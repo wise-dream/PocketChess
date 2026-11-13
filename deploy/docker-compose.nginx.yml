@@ -1,0 +1,23 @@
+# Server only, for a host that already runs nginx (or another reverse proxy) with TLS.
+# The server listens on 127.0.0.1:7878 — reachable only through the proxy.
+#   docker compose -f docker-compose.nginx.yml up -d --build
+# nginx config: deploy/nginx-chess.conf
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: pocket-chess-server:latest
+    restart: unless-stopped
+    environment:
+      POCKET_BIND: 0.0.0.0:7878
+      POCKET_DB: /data/pocket-chess.db
+      POCKET_TRUST_PROXY: "true"
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - pocket-data:/data
+    ports:
+      - "127.0.0.1:7878:7878"
+    stop_grace_period: 20s
+volumes:
+  pocket-data:
