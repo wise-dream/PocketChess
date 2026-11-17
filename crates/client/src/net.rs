@@ -54,8 +54,19 @@ pub struct Net {
     rx: std_mpsc::Receiver<NetEvent>,
 }
 
+/// Selects rustls' crypto backend once per process. Without it the first `wss://` connection
+/// panics ("Could not automatically determine the process-level CryptoProvider").
+pub fn install_tls_provider() {
+    // ring is deprecated in rustls only for lacking post-quantum key exchange; the alternative
+    // (aws-lc-rs) needs cmake/NASM on every build host. Plain TLS 1.2/1.3 is enough here.
+    // Err only means a provider is already installed — that is fine.
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 impl Net {
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Net {
+        install_tls_provider();
         let (tx, cmd_rx) = mpsc::unbounded_channel();
         let (ev_tx, rx) = std_mpsc::channel();
         std::thread::Builder::new()

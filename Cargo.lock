@@ -735,7 +735,7 @@ dependencies = [
 
 [[package]]
 name = "chess-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cozy-chess",
  "serde",
@@ -3537,7 +3537,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-chess"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chess-core",
  "chrono",
@@ -3555,6 +3555,7 @@ dependencies = [
  "raw-window-handle",
  "resvg",
  "rodio",
+ "rustls",
  "serde",
  "serde_json",
  "sys-locale",
@@ -3569,7 +3570,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-chess-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -3690,7 +3691,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
 name = "protocol"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chess-core",
  "serde",
@@ -4028,7 +4029,9 @@ version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
+ "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
