@@ -733,13 +733,27 @@ async fn clock_timeout_is_enforced_by_server() {
     }
     let srv = start(&db).await;
     let mut b = Client::login(srv.addr, &bk).await;
-    // Nobody moves: the server flags white on its own.
-    let g = b
-        .wait_event(|e| match e {
-            Event::Game { game } if game.status == GameStatus::Finished => Some(game.clone()),
-            _ => None,
-        })
-        .await;
+    // Nobody moves: the server flags white on its own. The flag can fall before or after Bob's
+    // login (300 ms left; slow CI machines take longer than that to connect), so — like the
+    // real client after a reconnect — ask for the game instead of waiting for a broadcast.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let g = loop {
+        match b
+            .ok(Command::GetGame {
+                game_id: gid.clone(),
+            })
+            .await
+        {
+            Some(Reply::Game { game }) if game.status == GameStatus::Finished => break game,
+            Some(Reply::Game { .. }) => {}
+            other => panic!("unexpected reply: {other:?}"),
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "server never flagged white"
+        );
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
     assert_eq!(g.result, Some(GameResult::BlackWins));
     assert_eq!(g.reason, Some(EndReason::Timeout));
     assert_eq!(g.clock.unwrap().white_ms, 0);
