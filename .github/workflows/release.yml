@@ -96,7 +96,12 @@ jobs:
         with: { name: macos, path: out/* }
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # GitHub's macOS runners are sometimes unavailable ("job was not acquired by Runner").
+    # Then publish Linux + Windows anyway; "Re-run failed jobs" later builds macOS and runs this
+    # job again, which adds the .dmg to the same release (existing files are replaced).
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.linux.result == 'success' && needs.windows.result == 'success'
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     permissions:
@@ -109,4 +114,5 @@ jobs:
         with:
           draft: false
           generate_release_notes: true
+          overwrite_files: true
           files: files/*
