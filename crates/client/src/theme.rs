@@ -177,7 +177,7 @@ pub fn install_fonts(ctx: &egui::Context) {
         Arc::new(
             FontData::from_static(egui_phosphor::Variant::Regular.font_bytes()).tweak(
                 egui::FontTweak {
-                    y_offset_factor: 0.08,
+                    y_offset_factor: -0.05,
                     ..Default::default()
                 },
             ),
