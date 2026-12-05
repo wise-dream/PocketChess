@@ -2,13 +2,18 @@
 
 Небольшое нативное приложение для онлайн-шахмат с друзьями: партии по переписке без часов
 (ходите когда удобно — партия ждёт днями) или с контролем времени, которое ведёт сервер.
-Клиент — Rust + egui (без Electron/WebView/JS), сервер — Rust + Axum + SQLite.
+Клиент — Rust + egui (без Electron/WebView/JS) для Linux, Windows, macOS и Android,
+сервер — Rust + Axum + SQLite. Все клиенты играют друг с другом на одном сервере.
 
 ![Партия, светлая тема](docs/screenshots/game_full_1280x800_light.png)
 
 | Компактный режим | Мини-режим | Главная |
 |---|---|---|
 | ![](docs/screenshots/game_compact_360x440_dark.png) | ![](docs/screenshots/game_mini_280x340_light.png) | ![](docs/screenshots/home_480x600_light.png) |
+
+| Android: партия | Android: комнаты | Android: настройки |
+|---|---|---|
+| ![](docs/screenshots/android_game_dark.png) | ![](docs/screenshots/android_rooms_dark.png) | ![](docs/screenshots/android_settings_ru_light.png) |
 
 ## Возможности
 
@@ -33,6 +38,8 @@
   для каждого режима, настраиваемые горячие клавиши.
 - **Уведомления** системные, только когда окно не в фокусе; режим «не беспокоить». Фокус не крадётся.
 - **История** завершённых партий, просмотр, экспорт PGN (в буфер или файл в «Загрузки») и FEN.
+- **Android** (APK, Android 7+): тот же интерфейс во весь экран, касания и экранная клавиатура,
+  кнопка вставки из буфера, тот же профиль по ключу. Подробности и отличия — [docs/ANDROID.md](docs/ANDROID.md).
 
 ## Запуск из исходников
 
@@ -99,7 +106,9 @@ cargo test -p pocket-chess --test screenshots -- --ignored --test-threads=1   # 
 ## Сборки
 
 GitHub Actions (`.github/workflows/release.yml`, по тегу `v*` или вручную) собирает: Linux AppImage
-и .deb, Windows zip с exe, macOS universal .dmg (без подписи). CI (`ci.yml`) — тесты на трёх ОС и clippy.
+и .deb, Windows zip с exe, macOS universal .dmg (без подписи), подписанный Android APK (arm64 + x86_64;
+нужны секреты с ключом подписи, см. docs/ANDROID.md). CI (`ci.yml`) — тесты на трёх ОС, clippy
+и сборка APK.
 
 ## Документация
 
@@ -107,6 +116,7 @@ GitHub Actions (`.github/workflows/release.yml`, по тегу `v*` или вр�
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — устройство клиента, сервера и протокола
 - [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — цвета, типографика, отступы, компоненты
 - [docs/DEPLOY.md](docs/DEPLOY.md) — сервер: Docker, HTTPS, бэкапы, обновление
+- [docs/ANDROID.md](docs/ANDROID.md) — Android: установка, отличия, сборка, ключ подписи
 - [docs/PROGRESS.md](docs/PROGRESS.md) — что сделано и как проверено, замеры производительности
 - [ROADMAP.md](ROADMAP.md) — планы
 

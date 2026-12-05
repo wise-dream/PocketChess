@@ -1,0 +1,49 @@
+[package]
+name = "pocket-chess-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pocket Chess for Android"
+publish = false
+
+[lib]
+# libpocket_chess.so, loaded by Android's NativeActivity.
+name = "pocket_chess"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[target.'cfg(target_os = "android")'.dependencies]
+client = { package = "pocket-chess", path = "../client", default-features = false }
+eframe = { version = "0.38", default-features = false, features = ["glow", "android-native-activity"] }
+winit = { version = "0.30", features = ["android-native-activity"] }
+android_logger = "0.15"
+log = "0.4"
+
+[package.metadata.android]
+package = "org.pocketchess.app"
+apk_name = "PocketChess"
+build_targets = ["aarch64-linux-android", "x86_64-linux-android"]
+resources = "res"
+strip = "strip"
+
+[package.metadata.android.sdk]
+min_sdk_version = 24
+target_sdk_version = 34
+
+[package.metadata.android.application]
+label = "Pocket Chess"
+icon = "@mipmap/ic_launcher"
+theme = "@android:style/Theme.DeviceDefault.NoActionBar"
+
+[package.metadata.android.application.activity]
+# Rotation, keyboard and size changes resize the window instead of restarting the app.
+config_changes = "orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+launch_mode = "singleTask"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
+
+[[package.metadata.android.uses_feature]]
+name = "android.hardware.touchscreen"
+required = false

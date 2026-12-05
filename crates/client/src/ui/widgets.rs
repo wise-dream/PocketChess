@@ -235,16 +235,41 @@ pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> Re
         .corner_radius(CornerRadius::same(R_CONTROL))
         .inner_margin(egui::Margin::symmetric(8, 0))
         .show(ui, |ui| {
-            ui.add(
-                egui::TextEdit::singleline(value)
-                    .hint_text(RichText::new(hint).color(p.faint))
-                    .frame(egui::Frame::NONE)
-                    .desired_width(width - 16.0)
-                    .min_size(vec2(width - 16.0, CONTROL_H - 2.0))
-                    .align(egui::Align2::LEFT_CENTER)
-                    .margin(egui::Margin::ZERO)
-                    .char_limit(64),
-            )
+            // egui text fields have no long-press paste menu on Android: add a paste button.
+            let paste_w = if crate::MOBILE { 30.0 } else { 0.0 };
+            let edit_w = width - 16.0 - paste_w;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                let mut resp = ui.add(
+                    egui::TextEdit::singleline(value)
+                        .hint_text(RichText::new(hint).color(p.faint))
+                        .frame(egui::Frame::NONE)
+                        .desired_width(edit_w)
+                        .min_size(vec2(edit_w, CONTROL_H - 2.0))
+                        .align(egui::Align2::LEFT_CENTER)
+                        .margin(egui::Margin::ZERO)
+                        .char_limit(64),
+                );
+                if crate::MOBILE {
+                    let paste = tr_paste(ui);
+                    if icon_button_sized(
+                        ui,
+                        egui_phosphor::regular::CLIPBOARD_TEXT,
+                        paste,
+                        28.0,
+                        false,
+                    )
+                    .clicked()
+                        && let Some(text) = crate::clipboard::get()
+                    {
+                        // Up to 256 chars so a whole pasted invite survives; screens extract what they need.
+                        *value = text.trim().chars().take(256).collect();
+                        resp.mark_changed();
+                    }
+                }
+                resp
+            })
+            .inner
         })
         .inner;
     // The hint doubles as the field's accessible name (there is no separate label).
@@ -254,6 +279,15 @@ pub fn text_input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> Re
             .accesskit_node_builder(resp.id, |n| n.set_label(label));
     }
     resp
+}
+
+/// "Paste" in the UI language (widgets do not know the app; the language is in egui memory).
+fn tr_paste(ui: &Ui) -> &'static str {
+    let lang = ui
+        .ctx()
+        .data(|d| d.get_temp::<crate::i18n::Lang>(egui::Id::NULL.with("lang")))
+        .unwrap_or(crate::i18n::Lang::En);
+    crate::i18n::tr(lang, crate::i18n::T::Paste)
 }
 
 /// Segmented control. Returns true if changed.

@@ -1,6 +1,6 @@
 name: Release builds
-# Push a tag like v0.1.0 → builds for Linux, Windows and macOS are attached to a GitHub Release
-# (published as soon as all three builds succeed).
+# Push a tag like v0.1.0 → builds for Linux, Windows, macOS and Android are attached to a GitHub
+# Release (published as soon as the Linux and Windows builds succeed; see `publish`).
 # "Run workflow" by hand (Actions tab) → only builds; files are in the run's Artifacts.
 on:
   push:
@@ -95,14 +95,45 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: out/* }
 
+  android:
+    # Needs repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (docs/ANDROID.md):
+    # every release must be signed with the same key, or phones refuse to update the app.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android,x86_64-linux-android" }
+      - uses: Swatinem/rust-cache@v2
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" > /dev/null
+      - run: cargo install cargo-apk --version 0.10.0 --locked
+      - name: Signed APK (arm64 + x86_64)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CARGO_APK_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$CARGO_APK_RELEASE_KEYSTORE_PASSWORD" ]; then
+            echo "::error title=No signing key::Add the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets (docs/ANDROID.md)"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export CARGO_APK_RELEASE_KEYSTORE="$RUNNER_TEMP/release.jks"
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
+          cargo apk build -p pocket-chess-android --release
+          mkdir -p out && cp target/release/apk/PocketChess.apk out/PocketChess-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/* }
+
   publish:
     # GitHub's macOS runners are sometimes unavailable ("job was not acquired by Runner").
-    # Then publish Linux + Windows anyway; "Re-run failed jobs" later builds macOS and runs this
-    # job again, which adds the .dmg to the same release (existing files are replaced).
+    # Then publish Linux + Windows anyway; "Re-run failed jobs" later builds macOS (or Android)
+    # and runs this job again, which adds the file to the same release (existing ones are replaced).
     if: >-
       always() && startsWith(github.ref, 'refs/tags/v') &&
       needs.linux.result == 'success' && needs.windows.result == 'success'
-    needs: [linux, windows, macos]
+    needs: [linux, windows, macos, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write

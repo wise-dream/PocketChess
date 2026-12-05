@@ -1,6 +1,12 @@
 //! System notifications. Shown from a worker thread so a slow notification daemon
 //! never stalls the UI. Never steals focus.
 
+#[cfg(target_os = "android")]
+pub fn show(_title: &str, _body: &str) {
+    // Android notifications need a Java service; the phone client only plays in the foreground.
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn show(title: &str, body: &str) {
     let title = title.to_string();
     let body = body.to_string();

@@ -275,177 +275,184 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
         );
     });
 
-    // ---------------------------------------------------------------- sound & notifications
-    ui.add_space(SP_L);
-    widgets::section(ui, app.t(T::SoundAndNotifications));
-    widgets::card(ui, |ui| {
-        let l = app.settings.language;
-        changed |= widgets::toggle(ui, &mut app.settings.sound, tr(l, T::Sounds));
-        ui.horizontal(|ui| {
-            let label = ui.label(tr(l, T::Volume));
-            let w = (ui.available_width() - 60.0).max(60.0);
-            ui.spacing_mut().slider_width = w;
-            let r = ui
-                .add_enabled(
-                    app.settings.sound,
-                    egui::Slider::new(&mut app.settings.volume, 0.0..=1.0).show_value(false),
-                )
-                .labelled_by(label.id);
-            if r.drag_stopped() || (r.changed() && !r.dragged()) {
-                app.play(crate::sound::Sfx::Move);
-            }
-            changed |= r.changed();
-        });
-        changed |= widgets::toggle(ui, &mut app.settings.notifications, tr(l, T::Notifications));
-        changed |= widgets::toggle(ui, &mut app.settings.flash_taskbar, tr(l, T::FlashTaskbar));
-        changed |= widgets::toggle(ui, &mut app.settings.do_not_disturb, tr(l, T::DoNotDisturb));
-        widgets::small(ui, tr(l, T::DndHint));
-        ui.add_space(SP_S);
-        if widgets::button_ex(
-            ui,
-            Kind::Secondary,
-            Some(ph::BELL_RINGING),
-            tr(l, T::TestNotification),
-            None,
-            true,
-        )
-        .clicked()
-        {
-            crate::notify::show("Pocket Chess", tr(l, T::TestNotificationBody));
-            app.play(crate::sound::Sfx::Notify);
-        }
-    });
-
-    // ---------------------------------------------------------------- window
-    ui.add_space(SP_L);
-    widgets::section(ui, app.t(T::Window));
-    widgets::card(ui, |ui| {
-        let w = ui.available_width();
-        let l = app.settings.language;
-        widgets::small(ui, tr(l, T::ViewModeLabel));
-        let mut m = app.settings.view_mode;
-        if widgets::segmented(
-            ui,
-            &mut m,
-            &[
-                (ViewMode::Full, tr(l, T::ViewFull)),
-                (ViewMode::Compact, tr(l, T::ViewCompact)),
-                (ViewMode::Mini, tr(l, T::ViewMini)),
-            ],
-            w,
-        ) {
-            app.set_view_mode(&ctx, m);
-        }
-        ui.add_space(SP_S);
-        if app.can_pin() {
-            let mut top = app.settings.always_on_top;
-            if widgets::toggle(ui, &mut top, tr(l, T::AlwaysOnTop)) {
-                app.toggle_on_top();
-            }
-        } else {
-            let mut off = false;
-            ui.add_enabled_ui(false, |ui| {
-                widgets::toggle(ui, &mut off, tr(l, T::AlwaysOnTop))
-            });
-            widgets::small(ui, tr(l, T::OnTopUnsupported));
-        }
-        let tray_ok = app.tray_supported && app.can_hide();
-        if tray_ok {
-            changed |= widgets::toggle(ui, &mut app.settings.close_to_tray, tr(l, T::CloseToTray));
-        } else {
-            let mut off = false;
-            ui.add_enabled_ui(false, |ui| {
-                widgets::toggle(ui, &mut off, tr(l, T::CloseToTray))
-            });
-            widgets::small(
-                ui,
-                if app.tray_supported {
-                    tr(l, T::HideUnsupported)
-                } else {
-                    tr(l, T::TrayUnavailable)
-                },
-            );
-        }
-    });
-
-    // ---------------------------------------------------------------- hotkeys
-    ui.add_space(SP_L);
-    widgets::section(ui, app.t(T::Hotkeys));
-    widgets::card(ui, |ui| {
-        let l = app.settings.language;
-        // Capture a key for the action being rebound.
-        if let Some(action) = app.ui.capture_hotkey {
-            let captured = ui.input(|i| {
-                i.events.iter().find_map(|e| match e {
-                    egui::Event::Key {
-                        key,
-                        pressed: true,
-                        modifiers,
-                        ..
-                    } => Some((*key, *modifiers)),
-                    _ => None,
-                })
-            });
-            if let Some((key, m)) = captured {
-                if key != egui::Key::Escape || m.any() {
-                    app.settings.hotkeys.insert(
-                        action,
-                        KeyBinding::new(key.name(), m.command, m.shift, m.alt),
-                    );
-                    changed = true;
-                }
-                app.ui.capture_hotkey = None;
-            }
-        }
-        for a in HotkeyAction::ALL {
+    // Sound, notifications, window and hotkeys exist only in the desktop build.
+    if !crate::MOBILE {
+        // ---------------------------------------------------------------- sound & notifications
+        ui.add_space(SP_L);
+        widgets::section(ui, app.t(T::SoundAndNotifications));
+        widgets::card(ui, |ui| {
+            let l = app.settings.language;
+            changed |= widgets::toggle(ui, &mut app.settings.sound, tr(l, T::Sounds));
             ui.horizontal(|ui| {
-                let label = tr(l, hotkey_label(a));
-                let bw = 130.0;
-                let tw = (ui.available_width() - bw - SP_S).max(40.0);
-                let (r, _) = ui.allocate_exact_size(vec2(tw, 30.0), Sense::hover());
-                let text = widgets::elide(ui, label, crate::theme::font(crate::theme::FS_BODY), tw);
-                ui.painter().text(
-                    egui::pos2(r.left(), r.center().y),
-                    egui::Align2::LEFT_CENTER,
-                    text,
-                    crate::theme::font(crate::theme::FS_BODY),
-                    p.text,
-                );
-                let capturing = app.ui.capture_hotkey == Some(a);
-                let key_label = if capturing {
-                    tr(l, T::PressKey).to_string()
-                } else {
-                    app.settings
-                        .hotkeys
-                        .get(&a)
-                        .map(|k| k.label())
-                        .unwrap_or_default()
-                };
-                let kind = if capturing {
-                    Kind::Primary
-                } else {
-                    Kind::Secondary
-                };
-                if widgets::button_ex(ui, kind, None, &key_label, Some(bw), true).clicked() {
-                    app.ui.capture_hotkey = if capturing { None } else { Some(a) };
+                let label = ui.label(tr(l, T::Volume));
+                let w = (ui.available_width() - 60.0).max(60.0);
+                ui.spacing_mut().slider_width = w;
+                let r = ui
+                    .add_enabled(
+                        app.settings.sound,
+                        egui::Slider::new(&mut app.settings.volume, 0.0..=1.0).show_value(false),
+                    )
+                    .labelled_by(label.id);
+                if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                    app.play(crate::sound::Sfx::Move);
                 }
+                changed |= r.changed();
             });
-        }
-        ui.add_space(SP_S);
-        if widgets::button_ex(
-            ui,
-            Kind::Ghost,
-            Some(ph::ARROW_COUNTER_CLOCKWISE),
-            tr(l, T::ResetDefaults),
-            None,
-            true,
-        )
-        .clicked()
-        {
-            app.settings.hotkeys = default_hotkeys();
-            changed = true;
-        }
-    });
+            changed |=
+                widgets::toggle(ui, &mut app.settings.notifications, tr(l, T::Notifications));
+            changed |= widgets::toggle(ui, &mut app.settings.flash_taskbar, tr(l, T::FlashTaskbar));
+            changed |=
+                widgets::toggle(ui, &mut app.settings.do_not_disturb, tr(l, T::DoNotDisturb));
+            widgets::small(ui, tr(l, T::DndHint));
+            ui.add_space(SP_S);
+            if widgets::button_ex(
+                ui,
+                Kind::Secondary,
+                Some(ph::BELL_RINGING),
+                tr(l, T::TestNotification),
+                None,
+                true,
+            )
+            .clicked()
+            {
+                crate::notify::show("Pocket Chess", tr(l, T::TestNotificationBody));
+                app.play(crate::sound::Sfx::Notify);
+            }
+        });
+
+        // ---------------------------------------------------------------- window
+        ui.add_space(SP_L);
+        widgets::section(ui, app.t(T::Window));
+        widgets::card(ui, |ui| {
+            let w = ui.available_width();
+            let l = app.settings.language;
+            widgets::small(ui, tr(l, T::ViewModeLabel));
+            let mut m = app.settings.view_mode;
+            if widgets::segmented(
+                ui,
+                &mut m,
+                &[
+                    (ViewMode::Full, tr(l, T::ViewFull)),
+                    (ViewMode::Compact, tr(l, T::ViewCompact)),
+                    (ViewMode::Mini, tr(l, T::ViewMini)),
+                ],
+                w,
+            ) {
+                app.set_view_mode(&ctx, m);
+            }
+            ui.add_space(SP_S);
+            if app.can_pin() {
+                let mut top = app.settings.always_on_top;
+                if widgets::toggle(ui, &mut top, tr(l, T::AlwaysOnTop)) {
+                    app.toggle_on_top();
+                }
+            } else {
+                let mut off = false;
+                ui.add_enabled_ui(false, |ui| {
+                    widgets::toggle(ui, &mut off, tr(l, T::AlwaysOnTop))
+                });
+                widgets::small(ui, tr(l, T::OnTopUnsupported));
+            }
+            let tray_ok = app.tray_supported && app.can_hide();
+            if tray_ok {
+                changed |=
+                    widgets::toggle(ui, &mut app.settings.close_to_tray, tr(l, T::CloseToTray));
+            } else {
+                let mut off = false;
+                ui.add_enabled_ui(false, |ui| {
+                    widgets::toggle(ui, &mut off, tr(l, T::CloseToTray))
+                });
+                widgets::small(
+                    ui,
+                    if app.tray_supported {
+                        tr(l, T::HideUnsupported)
+                    } else {
+                        tr(l, T::TrayUnavailable)
+                    },
+                );
+            }
+        });
+
+        // ---------------------------------------------------------------- hotkeys
+        ui.add_space(SP_L);
+        widgets::section(ui, app.t(T::Hotkeys));
+        widgets::card(ui, |ui| {
+            let l = app.settings.language;
+            // Capture a key for the action being rebound.
+            if let Some(action) = app.ui.capture_hotkey {
+                let captured = ui.input(|i| {
+                    i.events.iter().find_map(|e| match e {
+                        egui::Event::Key {
+                            key,
+                            pressed: true,
+                            modifiers,
+                            ..
+                        } => Some((*key, *modifiers)),
+                        _ => None,
+                    })
+                });
+                if let Some((key, m)) = captured {
+                    if key != egui::Key::Escape || m.any() {
+                        app.settings.hotkeys.insert(
+                            action,
+                            KeyBinding::new(key.name(), m.command, m.shift, m.alt),
+                        );
+                        changed = true;
+                    }
+                    app.ui.capture_hotkey = None;
+                }
+            }
+            for a in HotkeyAction::ALL {
+                ui.horizontal(|ui| {
+                    let label = tr(l, hotkey_label(a));
+                    let bw = 130.0;
+                    let tw = (ui.available_width() - bw - SP_S).max(40.0);
+                    let (r, _) = ui.allocate_exact_size(vec2(tw, 30.0), Sense::hover());
+                    let text =
+                        widgets::elide(ui, label, crate::theme::font(crate::theme::FS_BODY), tw);
+                    ui.painter().text(
+                        egui::pos2(r.left(), r.center().y),
+                        egui::Align2::LEFT_CENTER,
+                        text,
+                        crate::theme::font(crate::theme::FS_BODY),
+                        p.text,
+                    );
+                    let capturing = app.ui.capture_hotkey == Some(a);
+                    let key_label = if capturing {
+                        tr(l, T::PressKey).to_string()
+                    } else {
+                        app.settings
+                            .hotkeys
+                            .get(&a)
+                            .map(|k| k.label())
+                            .unwrap_or_default()
+                    };
+                    let kind = if capturing {
+                        Kind::Primary
+                    } else {
+                        Kind::Secondary
+                    };
+                    if widgets::button_ex(ui, kind, None, &key_label, Some(bw), true).clicked() {
+                        app.ui.capture_hotkey = if capturing { None } else { Some(a) };
+                    }
+                });
+            }
+            ui.add_space(SP_S);
+            if widgets::button_ex(
+                ui,
+                Kind::Ghost,
+                Some(ph::ARROW_COUNTER_CLOCKWISE),
+                tr(l, T::ResetDefaults),
+                None,
+                true,
+            )
+            .clicked()
+            {
+                app.settings.hotkeys = default_hotkeys();
+                changed = true;
+            }
+        });
+    }
 
     // ---------------------------------------------------------------- about
     ui.add_space(SP_L);

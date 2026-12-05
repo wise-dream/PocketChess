@@ -1,7 +1,7 @@
 //! Renders every screen at the reference window sizes, in both themes, to PNG files.
 //!
 //! Needs a GPU (or a software Vulkan/GL adapter), so it is ignored by default:
-//!     cargo test -p pocket-chess --test screenshots -- --ignored
+//!     cargo test -p pocket-chess --test screenshots -- --ignored --test-threads=1   # parallel wgpu devices crash some drivers
 //! Output: $POCKET_SHOT_DIR (default target/screenshots).
 
 use chess_core::Game;

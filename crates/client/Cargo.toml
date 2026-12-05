@@ -21,7 +21,7 @@ sound = ["dep:rodio"]
 [dependencies]
 protocol = { path = "../protocol" }
 chess-core = { path = "../chess-core" }
-eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "wayland", "x11", "persistence", "clipboard", "accesskit"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "persistence"] }
 egui = "0.38"
 egui-phosphor = "0.15"
 resvg = { version = "0.51", default-features = false }
@@ -36,13 +36,27 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
 directories = "6"
-notify-rust = "4.19"
 rodio = { version = "0.23", default-features = false, features = ["playback"], optional = true }
 rand.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 sys-locale = "0.3"
 raw-window-handle = "0.6"
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+# Desktop-only: window systems, clipboard, accessibility, notifications.
+# (eframe's accesskit cannot be combined with Android's NativeActivity.)
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wayland", "x11", "clipboard", "accesskit"] }
+notify-rust = "4.19"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Android has no system CA store reachable for rustls-native-certs: bundle Mozilla's roots.
+tokio-tungstenite = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+# Clipboard through the Java ClipboardManager.
+jni = "0.21"
+ndk-context = "0.1"
+# With no tracing subscriber installed, tracing events go to `log` (→ logcat on Android).
+tracing = { workspace = true, features = ["log"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }

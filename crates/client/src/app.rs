@@ -403,7 +403,7 @@ impl PocketApp {
     }
 
     pub fn join_code(&mut self, code: &str) {
-        let code = normalize_code(code);
+        let code = normalize_code(code_from_invite(code));
         if code.is_empty() {
             return;
         }
@@ -595,7 +595,7 @@ impl PocketApp {
     }
 
     pub fn copy(&mut self, ctx: &egui::Context, text: String) {
-        ctx.copy_text(text);
+        crate::clipboard::set(ctx, text);
         self.toast(self.t(T::Copied).into());
     }
 
@@ -710,7 +710,8 @@ impl PocketApp {
     // ------------------------------------------------------------------ window
 
     pub fn set_view_mode(&mut self, ctx: &egui::Context, mode: ViewMode) {
-        if mode == self.settings.view_mode {
+        // A phone app fills the screen; the layout adapts to it on its own.
+        if mode == self.settings.view_mode || crate::MOBILE {
             return;
         }
         if let Some(r) = ctx.input(|i| i.viewport().inner_rect) {
@@ -726,7 +727,7 @@ impl PocketApp {
 
     /// Wayland gives clients no way to keep a window above others (winit ignores the request).
     pub fn can_pin(&self) -> bool {
-        !self.wayland
+        !self.wayland && !crate::MOBILE
     }
 
     pub fn toggle_on_top(&mut self) {
@@ -745,7 +746,7 @@ impl PocketApp {
 
     /// Whether this window system supports hiding the window (needed for "close to tray").
     pub fn can_hide(&self) -> bool {
-        !self.wayland
+        !self.wayland && !crate::MOBILE
     }
 
     fn show_window(&mut self, ctx: &egui::Context) {
@@ -759,6 +760,8 @@ impl PocketApp {
     // ------------------------------------------------------------------ per-frame logic
 
     pub fn logic(&mut self, ctx: &egui::Context) {
+        // Shared widgets read the UI language from egui memory.
+        ctx.data_mut(|d| d.insert_temp(egui::Id::NULL.with("lang"), self.settings.language));
         // Theme and window level follow settings.
         if self.theme_applied != Some(self.settings.theme) {
             ctx.set_theme(match self.settings.theme {
@@ -1373,5 +1376,26 @@ impl SummaryExt for GameSummary {
             (r, Some(c)) if r.winner() == Some(c) => 1,
             _ => -1,
         })
+    }
+}
+
+/// Accepts a bare code or a whole pasted invite ("… Server: host · Code: ABCD-EFGH"):
+/// the code is what follows the last colon.
+pub fn code_from_invite(text: &str) -> &str {
+    text.rsplit_once(':').map_or(text, |(_, code)| code).trim()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::code_from_invite;
+
+    #[test]
+    fn invite_text_yields_code() {
+        let en =
+            "Play chess with me in Pocket Chess! Server: chess.example.com:7878 · Code: GZ5Q-XJ9W";
+        let ru = "Сыграем в шахматы в Pocket Chess! Сервер: 10.0.2.2:7878 · Код: GZ5Q-XJ9W";
+        assert_eq!(code_from_invite(en), "GZ5Q-XJ9W");
+        assert_eq!(code_from_invite(ru), "GZ5Q-XJ9W");
+        assert_eq!(code_from_invite(" gz5q-xj9w "), "gz5q-xj9w");
     }
 }

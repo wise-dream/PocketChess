@@ -39,6 +39,10 @@ pub fn join_by_code(app: &mut PocketApp, ui: &mut Ui) {
             (w - btn_w - SP_S).max(80.0),
         );
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if code.contains(':') {
+            // A whole invite was pasted: keep just the code.
+            code = crate::app::code_from_invite(&code).to_string();
+        }
         app.ui.join_code = code;
         let ok = !app.ui.join_code.trim().is_empty();
         if (widgets::button_ex(ui, Kind::Primary, None, app.t(T::Join), Some(btn_w), ok).clicked()

@@ -30,6 +30,9 @@ pub struct BoardInput<'a> {
 struct Mem {
     selected: Option<Sq>,
     drag_from: Option<Sq>,
+    /// Last pointer position during a drag. On touch screens the pointer is gone by the
+    /// frame the drag stops, so the drop square comes from here.
+    drag_pos: Option<egui::Pos2>,
     promo: Option<(Sq, Sq)>,
 }
 
@@ -160,10 +163,18 @@ pub fn show(
             mem.drag_from = Some(s);
             mem.selected = Some(s);
         }
+        if mem.drag_from.is_some()
+            && let Some(p) = resp.interact_pointer_pos().or(ctx.pointer_latest_pos())
+        {
+            mem.drag_pos = Some(p);
+        }
         if resp.drag_stopped()
             && let Some(from) = mem.drag_from.take()
         {
-            let to = ctx.pointer_latest_pos().and_then(|p| sq_at(rect, p, o));
+            let to = ctx
+                .pointer_latest_pos()
+                .or(mem.drag_pos.take())
+                .and_then(|p| sq_at(rect, p, o));
             if let Some(to) = to
                 && to != from
                 && !try_move(&mut mem, from, to, true, &mut out)

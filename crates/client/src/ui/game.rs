@@ -30,6 +30,7 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui, id: &str, chrome: Chrome) {
     }
     match chrome {
         Chrome::None => mini(app, ui, id, rect),
+        Chrome::TopBar if crate::MOBILE && phone(app, ui, id, rect) => {}
         Chrome::TopBar | Chrome::GameCompact => {
             compact(app, ui, id, rect, chrome == Chrome::GameCompact)
         }
@@ -264,6 +265,11 @@ fn side_panel(app: &mut PocketApp, ui: &mut Ui, id: &str, rect: Rect) {
         pos2(inner.left(), top.bottom() + SP_M + 2.0),
         pos2(inner.right(), bottom.top() - SP_M - 2.0),
     );
+    panel_body(app, ui, id, mid);
+}
+
+/// Status, offers, move list and game controls (the move list takes the spare height).
+fn panel_body(app: &mut PocketApp, ui: &mut Ui, id: &str, mid: Rect) {
     let mut mui = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(mid)
@@ -390,6 +396,50 @@ fn compact(app: &mut PocketApp, ui: &mut Ui, id: &str, rect: Rect, own_nav: bool
 }
 
 /// One row: [back] ◀ ▶  status …  ⋯
+/// Portrait phone: board on top, then a card with the move list and all game controls
+/// (a phone screen is tall enough that nothing needs to hide behind the "more" menu).
+/// Returns false, drawing nothing, when the screen is too short for it.
+fn phone(app: &mut PocketApp, ui: &mut Ui, id: &str, rect: Rect) -> bool {
+    let area = rect.shrink(SP_S);
+    let strip = 34.0;
+    let panel_min = CONTROL_H * 3.0 + SP_S * 2.0 + 2.0 * SP_M + 28.0;
+    let ppp = ui.ctx().pixels_per_point();
+    let board_avail = Rect::from_min_max(
+        pos2(area.left(), area.top() + strip + 4.0),
+        pos2(area.right(), area.bottom() - strip - 4.0 - SP_S - panel_min),
+    );
+    if board_avail.height() < 240.0 || board_avail.height() < board_avail.width() * 0.8 {
+        return false;
+    }
+    let b = board::fit_board(board_avail, ppp);
+    let b = b.translate(vec2(0.0, board_avail.top() - b.top()));
+    let o = orientation(app, id);
+    let top = Rect::from_min_size(
+        pos2(b.left(), b.top() - strip - 2.0),
+        vec2(b.width(), strip),
+    );
+    let bottom = Rect::from_min_size(pos2(b.left(), b.bottom() + 2.0), vec2(b.width(), strip));
+    player_strip(app, ui, top, id, o.opposite(), 26.0);
+    draw_board(app, ui, id, b);
+    player_strip(app, ui, bottom, id, o, 26.0);
+
+    let card = Rect::from_min_max(
+        pos2(area.left(), bottom.bottom() + SP_S),
+        pos2(area.right(), area.bottom()),
+    );
+    let p = palette(ui.ctx());
+    ui.painter()
+        .rect_filled(card, CornerRadius::same(R_CARD), p.surface);
+    ui.painter().rect_stroke(
+        card,
+        CornerRadius::same(R_CARD),
+        Stroke::new(1.0, p.border),
+        egui::StrokeKind::Inside,
+    );
+    panel_body(app, ui, id, card.shrink(SP_M));
+    true
+}
+
 fn control_row(app: &mut PocketApp, ui: &mut Ui, id: &str, own_nav: bool) {
     let ctx = ui.ctx().clone();
     let p = palette(&ctx);
@@ -897,7 +947,11 @@ fn action_buttons(app: &mut PocketApp, ui: &mut Ui, id: &str) {
         }
     });
     ui.horizontal(|ui| {
-        let third = (w - 2.0 * SP_S) / 3.0;
+        let third = if crate::MOBILE {
+            (w - SP_S) / 2.0
+        } else {
+            (w - 2.0 * SP_S) / 3.0
+        };
         if widgets::button_ex(ui, Kind::Ghost, Some(ph::COPY), "FEN", Some(third), true)
             .on_hover_text(app.t(T::CopyFen))
             .clicked()
@@ -910,16 +964,18 @@ fn action_buttons(app: &mut PocketApp, ui: &mut Ui, id: &str) {
         {
             copy_pgn(app, &ctx, id);
         }
-        if widgets::button_ex(
-            ui,
-            Kind::Ghost,
-            Some(ph::DOWNLOAD_SIMPLE),
-            "PGN",
-            Some(third),
-            true,
-        )
-        .on_hover_text(app.t(T::SavePgn))
-        .clicked()
+        // Phones have no user-visible Downloads folder for apps; copying covers sharing there.
+        if !crate::MOBILE
+            && widgets::button_ex(
+                ui,
+                Kind::Ghost,
+                Some(ph::DOWNLOAD_SIMPLE),
+                "PGN",
+                Some(third),
+                true,
+            )
+            .on_hover_text(app.t(T::SavePgn))
+            .clicked()
         {
             app.save_pgn(id);
         }
@@ -1016,10 +1072,12 @@ fn actions_menu(app: &mut PocketApp, ui: &mut Ui, id: &str, ctx: &egui::Context)
         copy_pgn(app, ctx, id);
         ui.close();
     }
-    if menu_item(ui, ph::DOWNLOAD_SIMPLE, app.t(T::SavePgn), false) {
+    if !crate::MOBILE && menu_item(ui, ph::DOWNLOAD_SIMPLE, app.t(T::SavePgn), false) {
         app.save_pgn(id);
         ui.close();
     }
-    ui.separator();
-    super::view_menu_items(app, ui, ctx);
+    if !crate::MOBILE {
+        ui.separator();
+        super::view_menu_items(app, ui, ctx);
+    }
 }

@@ -66,10 +66,45 @@ fn nav_group(s: &Screen) -> Screen {
 
 pub fn root(app: &mut PocketApp, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    app.handle_hotkeys(&ctx);
     let p = palette(&ctx);
+    let screen_rect = ui.max_rect();
+    ui.painter().rect_filled(screen_rect, 0.0, p.bg);
+    // Phones: keep clear of the status bar, navigation bar, cutouts and the keyboard.
+    let ppp = ctx.pixels_per_point();
+    let [t, r, b, l] = crate::platform::safe_insets_px().map(|v| v / ppp);
+    let safe = Rect::from_min_max(screen_rect.min + vec2(l, t), screen_rect.max - vec2(r, b));
+    if safe != screen_rect {
+        // System bar icons are white: give them a dark backdrop in both themes.
+        let bar = Color32::from_rgb(0x16, 0x17, 0x19);
+        let painter = ui.painter();
+        painter.rect_filled(
+            Rect::from_min_max(screen_rect.min, egui::pos2(screen_rect.max.x, safe.min.y)),
+            0.0,
+            bar,
+        );
+        painter.rect_filled(
+            Rect::from_min_max(egui::pos2(screen_rect.min.x, safe.max.y), screen_rect.max),
+            0.0,
+            bar,
+        );
+    }
+    if crate::MOBILE && ctx.egui_wants_keyboard_input() {
+        // The keyboard slides in without a resize event: re-read the insets shortly.
+        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+    }
+    let mut sui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(safe)
+            .layout(egui::Layout::top_down(egui::Align::Min)),
+    );
+    sui.set_clip_rect(safe);
+    root_inner(app, &mut sui);
+}
+
+fn root_inner(app: &mut PocketApp, ui: &mut Ui) {
+    let ctx = ui.ctx().clone();
+    app.handle_hotkeys(&ctx);
     let full = ui.max_rect();
-    ui.painter().rect_filled(full, 0.0, p.bg);
 
     if app.ui.screen == Screen::Onboarding {
         onboarding::show(app, ui);
@@ -327,6 +362,9 @@ fn sidebar(app: &mut PocketApp, ui: &mut Ui, rect: Rect, wide: bool) {
 }
 
 fn view_buttons(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
+    if crate::MOBILE {
+        return;
+    }
     if widgets::icon_button_sized(ui, ph::ARROWS_IN, app.t(T::ViewCompact), 30.0, false).clicked() {
         app.set_view_mode(ctx, ViewMode::Compact);
     }
@@ -350,6 +388,9 @@ fn view_buttons(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
 }
 
 fn view_buttons_vertical(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
+    if crate::MOBILE {
+        return;
+    }
     if widgets::icon_button_sized(ui, ph::ARROWS_IN, app.t(T::ViewCompact), 30.0, false).clicked() {
         app.set_view_mode(ctx, ViewMode::Compact);
     }
@@ -501,11 +542,16 @@ pub fn main_menu(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
             ui.close();
         }
     }
-    ui.separator();
-    view_menu_items(app, ui, ctx);
+    if !crate::MOBILE {
+        ui.separator();
+        view_menu_items(app, ui, ctx);
+    }
 }
 
 pub fn view_menu_items(app: &mut PocketApp, ui: &mut Ui, ctx: &egui::Context) {
+    if crate::MOBILE {
+        return;
+    }
     let m = app.settings.view_mode;
     if menu_item(ui, ph::ARROWS_OUT, app.t(T::ViewFull), m == ViewMode::Full) {
         app.set_view_mode(ctx, ViewMode::Full);

@@ -145,6 +145,7 @@ strings! {
     ConfirmResign => "Resign this game?", "Сдать партию?";
     OfferDraw => "Offer draw", "Предложить ничью";
     DrawShort => "Draw", "Ничья";
+    Paste => "Paste", "Вставить";
     OnTopUnsupported => "Wayland does not let apps keep a window on top; use your desktop's window menu.", "Wayland не позволяет приложениям держать окно поверх других; используйте меню окна вашего рабочего стола.";
     CopyKey => "Copy key", "Копировать ключ";
     MoveNumber => "move {0}", "ход {0}";
