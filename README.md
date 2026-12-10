@@ -1,134 +1,181 @@
 # Pocket Chess
 
-Небольшое нативное приложение для онлайн-шахмат с друзьями: партии по переписке без часов
-(ходите когда удобно — партия ждёт днями) или с контролем времени, которое ведёт сервер.
-Клиент — Rust + egui (без Electron/WebView/JS) для Linux, Windows, macOS и Android,
-сервер — Rust + Axum + SQLite. Все клиенты играют друг с другом на одном сервере.
+A small native app for playing chess with friends. Play correspondence games with no clock
+(the game waits for days), or timed games where the server keeps the clock. The client is
+Rust and egui, with no Electron, WebView or JavaScript, and runs on Linux, Windows, macOS and
+Android. The server is Rust, Axum and SQLite. You don't sign up: you get a profile key, and you
+create rooms and invite friends by code.
 
-![Партия, светлая тема](docs/screenshots/game_full_1280x800_light.png)
+![A game in the full window, light theme](docs/screenshots/game_full_1280x800_light.png)
 
-| Компактный режим | Мини-режим | Главная |
+| Compact window | Mini window | Android |
 |---|---|---|
-| ![](docs/screenshots/game_compact_360x440_dark.png) | ![](docs/screenshots/game_mini_280x340_light.png) | ![](docs/screenshots/home_480x600_light.png) |
+| ![Compact mode, 360×440, dark theme](docs/screenshots/game_compact_360x440_dark.png) | ![Mini mode, 280×340, board only](docs/screenshots/game_mini_280x340_light.png) | ![Android game screen, dark theme](docs/screenshots/android_game_dark.png) |
 
-| Android: партия | Android: комнаты | Android: настройки |
-|---|---|---|
-| ![](docs/screenshots/android_game_dark.png) | ![](docs/screenshots/android_rooms_dark.png) | ![](docs/screenshots/android_settings_ru_light.png) |
+**Status:** v0.3.0 (2026-12-10). [Downloads](https://github.com/wise-dream/PocketChess/releases/latest):
 
-## Возможности
+| Platform | Build |
+|---|---|
+| Linux | AppImage, `.deb` |
+| Windows | zip with the exe |
+| Android 7+ | signed APK |
+| macOS | universal `.dmg`, unsigned; the latest with a dmg is [v0.2.0](https://github.com/wise-dream/PocketChess/releases/tag/v0.2.0) |
 
-- **Без регистрации.** Имя + ключ профиля, хранящийся локально. Ключ можно перенести на другое устройство
-  или перевыпустить.
-- **Комнаты.** Публичные (видны в лобби) и приватные (вход по коду `XXXX-XXXX`), выбор цвета,
-  копирование приглашения, закрытие пустой комнаты, реванш со сменой цветов.
-- **Друзья.** Добавление по коду друга или из недавних соперников, статус «в сети», приглашения в партию.
-- **Полные правила шахмат** (cozy-chess + собственная логика ничьих): мат, пат, мёртвая позиция,
-  троекратное (по требованию) и пятикратное (автоматически) повторение, правила 50 (по требованию)
-  и 75 ходов, ничья по соглашению, сдача.
-- **Контроль времени:** без часов, 3+0, 3+2, 5+0, 5+3, 10+0, 10+5, 15+10 или свой (от 30 с до 180 мин,
-  добавка до 180 с). Часы ведёт сервер; флаг при недостатке материала у соперника — ничья.
-- **Сервер авторитетен.** Ходы проверяются на сервере, идемпотентны (`ply` + `cmd_id`), запись в SQLite
-  выполняется в транзакции до рассылки. Обрыв связи — не поражение; клиент переподключается сам.
-- **Интерфейс:** русский/английский, светлая/тёмная/системная тема, 4 схемы доски, SVG-фигуры
-  (cburnett, BSD), перетаскивание и ходы кликами, подсветка последнего хода/шаха/возможных ходов,
-  анимация, переворот доски, координаты, история ходов с перемоткой, звуки с громкостью.
-- **Премувы:** ход во время хода соперника ставится в очередь (можно несколько подряд) и делается
-  сам, как только наступит ваш ход; невозможный премув отменяется. Правый клик, Esc или клик по
-  пустой клетке отменяют очередь. Отключаются в настройках.
-- **Стрелки и отметки:** правый клик по клетке отмечает её, перетаскивание правой кнопкой рисует
-  стрелку (ход коня — изогнутой); Shift/Ctrl/Alt — зелёный/синий/красный, левый клик стирает.
-  На телефоне — кнопка-карандаш под доской. Рисунок только для вас, сопернику не отправляется.
+The server ships as a Linux tarball and as a Docker setup.
 
-![Стрелки, отметки и два премува](docs/screenshots/drawing_premoves_1280x800_light.png)
-- **Три режима окна:** полный (боковое меню), компактный (доска + минимум управления),
-  мини (только доска, панель — при наведении). Работают от 280×340 до 1920×1080 и на HiDPI.
-- **Окно:** поверх всех окон, трей (свернуть/закрыть в трей), запоминание размера и позиции
-  для каждого режима, настраиваемые горячие клавиши.
-- **Уведомления** системные, только когда окно не в фокусе; режим «не беспокоить». Фокус не крадётся.
-- **История** завершённых партий, просмотр, экспорт PGN (в буфер или файл в «Загрузки») и FEN.
-- **Android** (APK, Android 7+): тот же интерфейс во весь экран, касания и экранная клавиатура,
-  кнопка вставки из буфера, тот же профиль по ключу. Подробности и отличия — [docs/ANDROID.md](docs/ANDROID.md).
+## Features
 
-## Запуск из исходников
+- **Full chess rules.** Checkmate, stalemate, dead positions, threefold and fivefold repetition,
+  the 50- and 75-move rules, draw offers and resignation.
+- **Time control, kept by the server.** No clock, the usual presets (3+0 to 15+10), or a custom
+  control from 30 s to 180 min with up to 180 s increment.
+- **Rooms and friends without accounts.** Public rooms in a lobby or private ones joined by code.
+  Add friends by code, see who is online, invite them, and play a rematch with colours swapped.
+- **Board and moves.** Drag or click to move, queue premoves, draw arrows and square marks, and
+  step through the move history. Finished games export as PGN and FEN.
+- **Three window modes,** from a full window down to a 280×340 board-only mini window. They can
+  stay on top and go to the tray.
+- **Settings.** Russian or English, light, dark or system theme, four board styles, sounds, and
+  notifications only when the window is not focused.
 
-Нужен Rust 1.95+ (`rustup`), на Linux — заголовки ALSA/xkbcommon/wayland/dbus:
+## Engineering highlights
+
+- **The server is the referee.** A client sends only `{game_id, ply, uci, cmd_id}`. The server
+  checks turn, ply and legality, decides the result, charges the clock and persists the move. Only
+  then does it broadcast the new state. The client's optimistic move is display-only and is
+  replaced by the server's snapshot.
+- **Moves are idempotent.** Every move carries a client-generated `cmd_id`. A retry after a
+  dropped connection returns the current state instead of playing the move twice; this is enforced
+  in memory and by a `UNIQUE(game_id, cmd_id)` constraint. The `ply` number makes a move for an
+  outdated position fail instead of landing on the wrong board.
+- **Sync by versioned snapshots.** Each change produces a full game snapshot with a version number
+  that only grows, and clients ignore anything older than what they have. Duplicated or reordered
+  messages are therefore harmless, and a reconnecting client simply receives the current
+  snapshot.
+- **Commit before broadcast.** SQLite runs in WAL mode with `synchronous=FULL`. Every change is
+  one transaction, and in-memory state and broadcasts change only after the commit. A server
+  restart loses nothing that a player has seen.
+- **Reconnection.** The client uses exponential backoff with jitter (1 s to 30 s), keepalive pings
+  and dead-link detection. It re-sends the pending move with the same `cmd_id`.
+- **Tests at three levels.** The rules engine has unit tests. Server integration tests run a real
+  server on a temporary database with real WebSocket clients. They cover a full game,
+  concurrent-move races, idempotent retries, restarts, clocks and rate limits. End-to-end tests
+  drive **two real client UIs** against a real server and restart the server in the middle of a
+  game.
+
+There is a [write-up of the synchronisation design](https://github.com/wise-dream/wise-dream/blob/main/notes/pocketchess-state-sync.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    ui["egui client<br/>UI thread"] -- "commands" --> net["network thread<br/>reconnect, backoff, keepalive"]
+    net == "WebSocket, JSON<br/>PROTOCOL_VERSION=1" ==> ws["server session<br/>auth, rate limits"]
+    ws --> core["game core<br/>rules, rooms, clocks"]
+    core -- "1. commit" --> db[("SQLite<br/>WAL, synchronous=FULL")]
+    core -- "2. broadcast snapshot" --> ws
+    net -- "versioned snapshots" --> ui
+```
+
+The workspace has five crates:
+
+- `chess-core`: rules on top of `cozy-chess`, plus draw logic, SAN, FEN and PGN.
+- `protocol`: the shared message types and the protocol version.
+- `server`: Axum and SQLite.
+- `client`: the egui app for desktop.
+- `android`: a NativeActivity wrapper around the same client.
+
+More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Russian).
+
+## Run from source
+
+Needs Rust 1.95+. On Linux it also needs the ALSA, xkbcommon, Wayland and D-Bus headers.
 
 ```sh
 sudo apt install libasound2-dev libxkbcommon-dev libwayland-dev libdbus-1-dev   # Debian/Ubuntu
-cargo run --release -p pocket-chess-server        # сервер на 0.0.0.0:7878
-cargo run --release -p pocket-chess               # клиент
+cargo run --release -p pocket-chess-server        # server on 0.0.0.0:7878
+cargo run --release -p pocket-chess               # client
 ```
 
-При первом запуске клиента укажите имя и адрес сервера: `localhost:7878`, `192.168.1.10:7878`
-(игра в локальной сети) или `chess.example.org` (через HTTPS/WSS). Схема подставляется сама:
-`ws://` для localhost, частных IP-адресов и имён `*.local`/`*.lan`, иначе `wss://`;
-можно указать её явно (`ws://host:port`).
+To host the server with automatic HTTPS, use the Docker setup in `deploy/` (Caddy). There is
+also a variant behind an existing nginx; see [docs/DEPLOY.md](docs/DEPLOY.md) (Russian).
 
-Сборка клиента без звука (не нужен ALSA): `cargo build --release -p pocket-chess --no-default-features`.
-
-Горячие клавиши по умолчанию (меняются в настройках; на macOS вместо Ctrl — ⌘):
-
-| Действие | Клавиши |
-|---|---|
-| Следующий режим окна | Ctrl+M |
-| Полный / компактный / мини | Ctrl+1 / Ctrl+2 / Ctrl+3 |
-| Поверх всех окон | Ctrl+T |
-| Перевернуть доску | Ctrl+F |
-| Ход назад / вперёд / к началу / к концу | ← / → / ↑ / ↓ |
-| Назад | Esc |
-
-Настройки и ключ профиля лежат в `~/.config/pocketchess/settings.json` (Linux),
-`%APPDATA%\PocketChess\PocketChess\config\settings.json` (Windows),
-`~/Library/Application Support/org.PocketChess.PocketChess/settings.json` (macOS).
-Переменная `POCKET_CHESS_CONFIG_DIR` задаёт другой каталог (удобно для второго профиля на одной машине).
-
-## Развёртывание сервера
-
-Кратко (подробно — [docs/DEPLOY.md](docs/DEPLOY.md)):
+## Tests
 
 ```sh
-cd deploy
-cp .env.example .env        # POCKET_DOMAIN=chess.example.org, ACME_EMAIL=...
-docker compose up -d --build   # сервер + Caddy с автоматическим HTTPS
+cargo test --workspace                     # rules, protocol, server integration, client e2e
 ```
 
-Для локальной сети без TLS: `docker compose -f docker-compose.local.yml up -d --build`
-или просто запустить бинарник `pocket-chess-server`.
+On 2026-12-10 at `856c106` this ran 53 tests: 53 passed, 0 failed. Four screenshot tests that
+need a GPU are ignored by default. [CI](.github/workflows/ci.yml) runs the tests on Linux,
+Windows and macOS, runs `rustfmt` and `clippy`, and builds the Android APK.
+[Releases](.github/workflows/release.yml) are built from `v*` tags.
 
-## Тесты
+## Measurements
 
-```sh
-cargo test --workspace                                                 # правила, протокол, сервер, клиент, e2e
-cargo test -p pocket-chess --test screenshots -- --ignored --test-threads=1   # скриншоты (нужен GPU/Vulkan)
-```
+These numbers come from a local test, not from production. Setup:
 
-- `crates/chess-core` — правила (мат, пат, повторения, 50/75 ходов, мёртвые позиции, взятие на проходе,
-  превращение, рокировка, PGN/FEN).
-- `crates/server/tests/integration.rs` — сервер на временной БД + клиенты по WebSocket: полная партия,
-  приватные комнаты, идемпотентность и гонки ходов, ничьи, сдача и реванш, перезапуск сервера,
-  часы и флаг, друзья/присутствие/приглашения, лимиты запросов, health.
-- `crates/client/tests/e2e.rs` — настоящий сервер и **два клиента**, управляемые через интерфейс:
-  создание приватной комнаты, ввод кода, ходы кликами и перетаскиванием, нелегальный ход,
-  перезапуск сервера посреди партии с автоматическим переподключением, мат.
+- **Machine:** a shared 12-thread Xeon E-2276G; server and clients on the same host, over
+  loopback; the SQLite database on disk.
+- **Build:** release build of `856c106`, measured on 2026-12-10.
+- **Load:** 40 moves per game, answered as soon as they arrive; every simulated client has its
+  own address.
 
-## Сборки
+The harness speaks the project's own protocol crate. The harness, the script and the raw results
+are in [`bench/`](bench/):
+`bench/run.sh n10 --games 10 --plies 40 --reconnect 10 --seed 1`.
 
-GitHub Actions (`.github/workflows/release.yml`, по тегу `v*` или вручную) собирает: Linux AppImage
-и .deb, Windows zip с exe, macOS universal .dmg (без подписи), подписанный Android APK (arm64 + x86_64;
-нужны секреты с ключом подписи, см. docs/ANDROID.md). CI (`ci.yml`) — тесты на трёх ОС, clippy
-и сборка APK.
+| | 10 games, 20 connections | 100 games, 200 connections |
+|---|---|---|
+| Moves accepted | 400 of 400 | 4,000 of 4,000 |
+| Reply to the mover, p50 / p99 | 44.0 / 52.3 ms | 55.9 / 69.2 ms |
+| Move seen by the opponent, p50 / p99 | 19.9 / 47.0 ms | 27.8 / 46.5 ms |
+| Reconnect until the game list arrives, p50 | 47.2 ms | 76.8 ms |
+| Move re-sent after a dropped connection, applied once | 10 of 10 | 50 of 50 |
+| Server memory, idle / peak | 5.1 / 9.9 MiB | 5.2 / 40.1 MiB |
 
-## Документация
+The 44 ms is not processing time. It is Nagle's algorithm meeting delayed ACKs: the server does
+not set `TCP_NODELAY`. In a one-line experiment that set it on accepted sockets (not committed),
+the 10-game run's median reply dropped to 2.6 ms (p99 4.1 ms), and the opponent's median to
+2.6 ms.
 
-- [docs/PRODUCT_REQUIREMENTS.md](docs/PRODUCT_REQUIREMENTS.md) — требования и их статус
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — устройство клиента, сервера и протокола
-- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — цвета, типографика, отступы, компоненты
-- [docs/DEPLOY.md](docs/DEPLOY.md) — сервер: Docker, HTTPS, бэкапы, обновление
-- [docs/ANDROID.md](docs/ANDROID.md) — Android: установка, отличия, сборка, ключ подписи
-- [docs/PROGRESS.md](docs/PROGRESS.md) — что сделано и как проверено, замеры производительности
-- [ROADMAP.md](ROADMAP.md) — планы
+Moves within a game are sequential, so moves per second here measure latency, not capacity.
+Capacity has not been measured.
 
-## Лицензии
+## Limitations
 
-Код — MIT OR Apache-2.0. Фигуры — cburnett (Wikimedia Commons, BSD), см. `assets/pieces/cburnett/LICENSE.md`.
-Шрифт Inter — SIL OFL 1.1. Иконки — Phosphor (MIT).
+- **Idempotency covers moves only.** Retrying "create room" or "create account" after a
+  dropped connection can create a duplicate.
+- **No event replay.** A reconnecting client is brought up to date with snapshots, not by
+  replaying missed events.
+- **No lag compensation.** The server charges the clock from when it received the move.
+- **One lock.** All commands go through a single lock, held across the SQLite commit. This was a
+  deliberate choice: it removes a whole class of races. The cost is that server throughput is
+  bounded by commit latency.
+- **Nagle's algorithm is on.** The server does not set `TCP_NODELAY`, which adds about 40 ms to
+  replies (see [Measurements](#measurements)).
+- **The protocol version must match exactly,** so older clients must update.
+- **macOS builds are unsigned,** and v0.3.0 has no macOS build because the runner was
+  unavailable.
+
+## Documentation
+
+These documents are in Russian:
+
+- [Product requirements and their status](docs/PRODUCT_REQUIREMENTS.md)
+- [Architecture: client, server, protocol](docs/ARCHITECTURE.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Server deployment, HTTPS, backups](docs/DEPLOY.md)
+- [Android](docs/ANDROID.md)
+- [Progress log and measurements](docs/PROGRESS.md)
+- [Full Russian README](docs/README.ru.md)
+
+## License
+
+The code is available under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at
+your option. Other assets have their own licences:
+
+- Chess pieces: cburnett, from Wikimedia Commons, under BSD (see
+  `assets/pieces/cburnett/LICENSE.md`).
+- The Inter font: SIL OFL 1.1.
+- Phosphor icons: MIT.
