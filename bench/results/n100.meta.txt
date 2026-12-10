@@ -1,0 +1,4 @@
+date=2026-12-10T14:37:21Z commit=856c106 rustc="rustc 1.98.0-nightly (654079540 2026-06-12)"
+cpu="Intel(R) Xeon(R) E-2276G CPU @ 3.80GHz" threads=12 kernel=5.15.0-164-generic db_dir=/tmp/tmp.4aNPxFcwzE
+args=--games 100 --plies 40 --reconnect 50 --seed 1
+server idle VmRSS:	    5320 kB

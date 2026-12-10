@@ -1,0 +1,23 @@
+[package]
+name = "pocketchess-loadtest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+# Local load and latency harness. Speaks the real protocol through the project's own crates.
+# Never point it at a server you do not own: it creates accounts, rooms and games.
+
+# Its own workspace, so the main workspace and its CI are unaffected.
+[workspace]
+
+[dependencies]
+protocol = { path = "../../crates/protocol" }
+chess-core = { path = "../../crates/chess-core" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+rand = "0.9"
+anyhow = "1"

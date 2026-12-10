@@ -6,3 +6,6 @@
 /.env
 **/tests/snapshots/*.diff.png
 **/tests/snapshots/*.new.png
+/bench/loadtest/target
+/bench/results/*.server.log
+/bench/results/*.stderr.txt

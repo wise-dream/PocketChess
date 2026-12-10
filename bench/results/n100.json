@@ -1,0 +1,66 @@
+{
+  "connections": 200,
+  "error_count": 0,
+  "errors": [],
+  "games": 100,
+  "idempotent_resend_fail": [],
+  "idempotent_resend_ok": 50,
+  "move_phase_wall_s": 1.155933345,
+  "move_propagation_ms": {
+    "max": 49.26,
+    "mean": 27.61,
+    "n": 4000,
+    "p50": 27.77,
+    "p95": 43.29,
+    "p99": 46.48
+  },
+  "move_rtt_ms": {
+    "max": 72.62,
+    "mean": 54.91,
+    "n": 4000,
+    "p50": 55.92,
+    "p95": 66.1,
+    "p99": 69.22
+  },
+  "moves_ok": 4000,
+  "moves_per_s": 3460.407139652157,
+  "plies_per_game": 40,
+  "reconnect_sync_ms": {
+    "max": 84.4,
+    "mean": 76.18,
+    "n": 50,
+    "p50": 76.77,
+    "p95": 81.85,
+    "p99": 84.4
+  },
+  "reconnect_welcome_ms": {
+    "max": 40.57,
+    "mean": 33.5,
+    "n": 50,
+    "p50": 34.09,
+    "p95": 39.48,
+    "p99": 40.57
+  },
+  "second_cmd_same_ply_codes": [
+    "NotYourTurn"
+  ],
+  "server": {
+    "cpu_pct_idle_with_conns_5s": 0.0,
+    "cpu_pct_move_phase": 114.1860889497851,
+    "rss_kib_after_disconnect": 19684,
+    "rss_kib_after_moves": 41084,
+    "rss_kib_after_setup": 35192,
+    "rss_kib_idle_before": 5320,
+    "rss_kib_peak_moves": 41084
+  },
+  "setup_per_game_ms": {
+    "max": 237.13,
+    "mean": 217.88,
+    "n": 100,
+    "p50": 217.08,
+    "p95": 233.35,
+    "p99": 237.05
+  },
+  "setup_wall_s": 0.237833764,
+  "think_ms": 0
+}
