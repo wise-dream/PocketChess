@@ -202,6 +202,8 @@ pub struct Settings {
     pub do_not_disturb: bool,
     pub flash_taskbar: bool,
     pub confirm_resign: bool,
+    /// Moves made during the opponent's turn are queued and played automatically.
+    pub premoves: bool,
     pub view_mode: ViewMode,
     pub always_on_top: bool,
     pub close_to_tray: bool,
@@ -230,6 +232,7 @@ impl Default for Settings {
             do_not_disturb: false,
             flash_taskbar: true,
             confirm_resign: true,
+            premoves: true,
             view_mode: ViewMode::Full,
             always_on_top: false,
             close_to_tray: false,

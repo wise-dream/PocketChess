@@ -133,12 +133,58 @@ fn square(h: &Harness<PocketApp>, sq: &str, white_bottom: bool) -> Pos2 {
 }
 
 fn press(h: &Harness<PocketApp>, pos: Pos2, pressed: bool) {
+    press_with(
+        h,
+        pos,
+        pressed,
+        PointerButton::Primary,
+        Modifiers::default(),
+    );
+}
+
+fn press_with(
+    h: &Harness<PocketApp>,
+    pos: Pos2,
+    pressed: bool,
+    button: PointerButton,
+    modifiers: Modifiers,
+) {
     h.event(Event::PointerButton {
         pos,
-        button: PointerButton::Primary,
+        button,
         pressed,
-        modifiers: Modifiers::default(),
+        modifiers,
     });
+}
+
+/// Right click on a square (Shift etc. via `modifiers`).
+fn right_click(h: &mut Harness<PocketApp>, sq: &str, white_bottom: bool, modifiers: Modifiers) {
+    let p = square(h, sq, white_bottom);
+    // Held down for the whole click, as on a real keyboard.
+    h.event(Event::ModifiersChanged(modifiers));
+    h.event(Event::PointerMoved(p));
+    h.step();
+    press_with(h, p, true, PointerButton::Secondary, modifiers);
+    press_with(h, p, false, PointerButton::Secondary, modifiers);
+    h.step();
+    h.event(Event::ModifiersChanged(Modifiers::default()));
+    h.step();
+}
+
+/// Drag with the right button: draws an arrow.
+fn right_drag(h: &mut Harness<PocketApp>, from: &str, to: &str, white_bottom: bool) {
+    let a = square(h, from, white_bottom);
+    let b = square(h, to, white_bottom);
+    h.event(Event::PointerMoved(a));
+    h.step();
+    press_with(h, a, true, PointerButton::Secondary, Modifiers::default());
+    h.step();
+    for i in 1..=6 {
+        h.event(Event::PointerMoved(a + (b - a) * (i as f32 / 6.0)));
+        h.step();
+    }
+    press_with(h, b, false, PointerButton::Secondary, Modifiers::default());
+    h.step();
 }
 
 /// Click-click move.
@@ -166,6 +212,157 @@ fn drag_move(h: &mut Harness<PocketApp>, from: &str, to: &str, white_bottom: boo
     }
     press(h, b, false);
     h.step();
+}
+
+/// Alice creates a private room (white), Bob joins with the code; returns the game id.
+fn start_game(alice: &mut Harness<PocketApp>, bob: &mut Harness<PocketApp>) -> String {
+    pump(alice, bob, "both connected", |a, b| {
+        connected(a) && connected(b)
+    });
+    alice
+        .get_all_by_label("Create room")
+        .next()
+        .unwrap()
+        .click();
+    pump(alice, bob, "create form", |a, _| {
+        a.ui.screen == Screen::CreateRoom
+    });
+    alice.get_by_label("Private").click();
+    alice.get_by_label("White").click();
+    alice.step();
+    alice.get_by_label("Create room").click();
+    pump(alice, bob, "room with invite code", |a, _| {
+        a.store.my_rooms.iter().any(|r| r.code.is_some())
+    });
+    let code = alice.state().store.my_rooms[0].code.clone().unwrap();
+    bob.get_by_label("Invite code").focus();
+    bob.step();
+    bob.get_by_label("Invite code").type_text(&code);
+    bob.step();
+    bob.get_all_by_label("Join").next().unwrap().click();
+    pump(alice, bob, "both on the game screen", |a, b| {
+        game_id(a).is_some() && game_id(b).is_some()
+    });
+    game_id(alice.state()).unwrap()
+}
+
+fn premoves(h: &Harness<PocketApp>, gid: &str) -> Vec<String> {
+    h.state()
+        .ui
+        .premoves
+        .get(gid)
+        .map(|q| q.iter().map(|m| m.to_string()).collect())
+        .unwrap_or_default()
+}
+
+fn steps(a: &mut Harness<PocketApp>, b: &mut Harness<PocketApp>, n: usize) {
+    for _ in 0..n {
+        a.step();
+        b.step();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn premoves_and_board_drawing() {
+    let dir = tempfile::tempdir().unwrap();
+    unsafe { std::env::set_var("POCKET_CHESS_CONFIG_DIR", dir.path().join("cfg")) };
+    let srv = Server::start(dir.path().join("pm.db"), "127.0.0.1:0".parse().unwrap());
+    let addr = srv.addr();
+    let mut alice = client("Alice", addr);
+    let mut bob = client("Bob", addr);
+    let gid = start_game(&mut alice, &mut bob);
+
+    // Drawing (Alice, any time): right click marks, Shift+right click recolours,
+    // right drag draws an arrow, a left click clears everything.
+    let board = client::board::board_id(&gid);
+    use client::board::{Mark, MarkColor};
+    let sq = |n: &str| chess_core::parse_sq(n).unwrap();
+    right_click(&mut alice, "e4", true, Modifiers::default());
+    assert_eq!(
+        client::board::marks(&alice.ctx, board),
+        [Mark::Square(sq("e4"), MarkColor::Orange)]
+    );
+    right_click(&mut alice, "e4", true, Modifiers::SHIFT);
+    right_drag(&mut alice, "g1", "f3", true);
+    assert_eq!(
+        client::board::marks(&alice.ctx, board),
+        [
+            Mark::Square(sq("e4"), MarkColor::Green),
+            Mark::Arrow(sq("g1"), sq("f3"), MarkColor::Orange)
+        ]
+    );
+    let p = square(&alice, "a3", true);
+    alice.event(Event::PointerMoved(p));
+    press(&alice, p, true);
+    press(&alice, p, false);
+    alice.step();
+    assert!(client::board::marks(&alice.ctx, board).is_empty());
+
+    // Phone draw mode: the primary pointer draws instead of moving (it is Alice's turn).
+    alice.state_mut().ui.draw_mode = true;
+    drag_move(&mut alice, "e2", "e4", true);
+    let p = square(&alice, "d4", true);
+    alice.event(Event::PointerMoved(p));
+    press(&alice, p, true);
+    press(&alice, p, false);
+    alice.step();
+    assert_eq!(
+        client::board::marks(&alice.ctx, board),
+        [
+            Mark::Arrow(sq("e2"), sq("e4"), MarkColor::Orange),
+            Mark::Square(sq("d4"), MarkColor::Orange)
+        ]
+    );
+    steps(&mut alice, &mut bob, 5);
+    assert_eq!(ply(alice.state()), 0, "draw mode must not move pieces");
+    alice.state_mut().ui.draw_mode = false;
+
+    // Bob (black) premoves while Alice thinks; a right click cancels the queue.
+    click_move(&mut bob, "b8", "c6", false);
+    assert_eq!(premoves(&bob, &gid), ["b8c6"]);
+    right_click(&mut bob, "a5", false, Modifiers::default());
+    assert!(premoves(&bob, &gid).is_empty());
+    assert!(client::board::marks(&bob.ctx, client::board::board_id(&gid)).is_empty());
+
+    // A premove that turns out illegal (queen blocked by its own pawn) is dropped unplayed.
+    drag_move(&mut bob, "d8", "h4", false);
+    assert_eq!(premoves(&bob, &gid), ["d8h4"]);
+    click_move(&mut alice, "f2", "f3", true);
+    pump(&mut alice, &mut bob, "1. f3 seen by Bob", |_, b| {
+        ply(b) == 1
+    });
+    steps(&mut alice, &mut bob, 10);
+    assert!(premoves(&bob, &gid).is_empty());
+    assert_eq!(ply(alice.state()), 1, "illegal premove must not be sent");
+
+    // Bob replies by hand, then queues two premoves at once: …Qh4 is played as soon as
+    // Alice moves (mate), the rest of the queue goes with the finished game.
+    click_move(&mut bob, "e7", "e5", false);
+    pump(&mut alice, &mut bob, "1... e5 seen by Alice", |a, _| {
+        ply(a) == 2
+    });
+    drag_move(&mut bob, "d8", "h4", false);
+    drag_move(&mut bob, "h4", "e1", false);
+    assert_eq!(premoves(&bob, &gid), ["d8h4", "h4e1"]);
+    drag_move(&mut alice, "g2", "g4", true);
+    pump(&mut alice, &mut bob, "premove mates", |a, b| {
+        [a, b].iter().all(|c| {
+            c.store
+                .games
+                .get(&gid)
+                .is_some_and(|g| g.state.status == GameStatus::Finished)
+        })
+    });
+    let g = &alice.state().store.games[&gid].state;
+    assert_eq!(g.moves, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+    assert_eq!(g.result, Some(GameResult::BlackWins));
+    steps(&mut alice, &mut bob, 3);
+    assert!(premoves(&bob, &gid).is_empty());
+
+    drop(alice);
+    drop(bob);
+    srv.stop();
 }
 
 #[test]

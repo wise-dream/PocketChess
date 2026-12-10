@@ -93,6 +93,10 @@ pub struct UiState {
     pub capture_hotkey: Option<HotkeyAction>,
     /// Last room I created (shown with its invite code after creation).
     pub created_room: Option<RoomId>,
+    /// Premoves queued per game, played one per turn as soon as it is my move.
+    pub premoves: HashMap<GameId, Vec<chess_core::UciMove>>,
+    /// Phone: touches on the board draw marks and arrows instead of moving pieces.
+    pub draw_mode: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -190,6 +194,8 @@ impl PocketApp {
             confirm_signout: false,
             capture_hotkey: None,
             created_room: None,
+            premoves: HashMap::new(),
+            draw_mode: false,
         };
         let mut app = PocketApp {
             settings,
@@ -488,6 +494,46 @@ impl PocketApp {
     }
 
     /// Plays a move from the board.
+    /// Plays the first queued premove of every game where it is now my move. An illegal
+    /// premove (the opponent's move changed the position) drops the whole queue.
+    pub fn run_premoves(&mut self, ctx: &egui::Context) {
+        if self.ui.premoves.is_empty() {
+            return;
+        }
+        let me = self.store.me_id().to_string();
+        let now = ctx.input(|i| i.time);
+        let ids: Vec<GameId> = self.ui.premoves.keys().cloned().collect();
+        for id in ids {
+            let Some(gv) = self.store.games.get(&id) else {
+                self.ui.premoves.remove(&id);
+                continue;
+            };
+            if !gv.is_active() || !self.settings.premoves {
+                self.ui.premoves.remove(&id);
+                continue;
+            }
+            if !gv.my_turn(&me) {
+                continue;
+            }
+            let Some(queue) = self.ui.premoves.get_mut(&id) else {
+                continue;
+            };
+            let mut mv = queue.remove(0);
+            if queue.is_empty() {
+                self.ui.premoves.remove(&id);
+            }
+            if !gv.display.legal_targets(mv.from).contains(&mv.to) {
+                self.ui.premoves.remove(&id);
+                continue;
+            }
+            mv.promotion = gv
+                .display
+                .is_promotion(mv.from, mv.to)
+                .then(|| mv.promotion.unwrap_or(chess_core::PieceKind::Queen));
+            self.play_move(&id, mv, false, now);
+        }
+    }
+
     pub fn play_move(&mut self, game_id: &str, mv: chess_core::UciMove, dragged: bool, now: f64) {
         let me = self.store.me_id().to_string();
         let anims = self.settings.animations;
@@ -809,6 +855,7 @@ impl PocketApp {
         for e in events {
             self.on_net(ctx, e);
         }
+        self.run_premoves(ctx);
         let tray_actions = self.tray.as_ref().map(|t| t.poll()).unwrap_or_default();
         for a in tray_actions {
             match a {

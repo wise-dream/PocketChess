@@ -146,6 +146,10 @@ strings! {
     OfferDraw => "Offer draw", "Предложить ничью";
     DrawShort => "Draw", "Ничья";
     Paste => "Paste", "Вставить";
+    DrawOnBoard => "Draw arrows and marks", "Рисовать стрелки и отметки";
+    PremovesSetting => "Premoves (move during the opponent's turn)", "Премувы (ход во время хода соперника)";
+    BoardDrawingHint => "Right click marks a square, right drag draws an arrow; Shift, Ctrl and Alt change the colour. A left click clears the drawing; a right click cancels premoves.", "Правый клик отмечает клетку, перетаскивание правой кнопкой рисует стрелку; Shift, Ctrl и Alt меняют цвет. Левый клик стирает рисунок, правый клик отменяет премувы.";
+    BoardDrawingHintMobile => "The pencil under the board switches touches to drawing marks and arrows. Tapping an empty square cancels premoves.", "Карандаш под доской переключает касания на рисование отметок и стрелок. Касание пустой клетки отменяет премувы.";
     OnTopUnsupported => "Wayland does not let apps keep a window on top; use your desktop's window menu.", "Wayland не позволяет приложениям держать окно поверх других; используйте меню окна вашего рабочего стола.";
     CopyKey => "Copy key", "Копировать ключ";
     MoveNumber => "move {0}", "ход {0}";

@@ -64,8 +64,14 @@ fn draw_board(app: &mut PocketApp, ui: &mut Ui, id: &str, rect: Rect) {
     } else {
         None
     };
+    let premove_color = if app.settings.premoves && gv.is_active() && movable.is_none() {
+        gv.my_color(&me)
+    } else {
+        None
+    };
+    let no_premoves = Vec::new();
     let inp = BoardInput {
-        id: egui::Id::unique(("board", id)),
+        id: board::board_id(id),
         game: &gv.display,
         ply: gv.shown_ply(),
         orientation: o,
@@ -79,11 +85,20 @@ fn draw_board(app: &mut PocketApp, ui: &mut Ui, id: &str, rect: Rect) {
         } else {
             None
         },
+        premove_color,
+        premoves: app.ui.premoves.get(id).unwrap_or(&no_premoves),
+        draw_mode: app.ui.draw_mode,
     };
     let out = board::show(ui, rect, &mut app.pieces, inp);
     if let Some(mv) = out.mv {
         let now = ui.input(|i| i.time);
         app.play_move(id, mv, out.dragged, now);
+    }
+    if out.cancel_premoves {
+        app.ui.premoves.remove(id);
+    }
+    if let Some(mv) = out.premove {
+        app.ui.premoves.entry(id.to_string()).or_default().push(mv);
     }
 }
 
@@ -458,6 +473,9 @@ fn control_row(app: &mut PocketApp, ui: &mut Ui, id: &str, own_nav: bool) {
             });
         }
         nav_buttons(app, ui, id, 30.0, false);
+        if crate::MOBILE {
+            draw_toggle(app, ui, 30.0);
+        }
         let (text, color, strong) = status_text(app, palette(ui.ctx()), id);
         let w = (ui.available_width() - 36.0).max(10.0);
         let f = if strong {
@@ -811,6 +829,9 @@ fn nav_row(app: &mut PocketApp, ui: &mut Ui, id: &str) {
             if widgets::icon_button(ui, ph::ARROWS_DOWN_UP, app.t(T::FlipBoard)).clicked() {
                 app.flip(id);
             }
+            if crate::MOBILE {
+                draw_toggle(app, ui, CONTROL_H);
+            }
             if browsing {
                 let r = widgets::icon_button(ui, ph::BROADCAST, app.t(T::BackToLive));
                 ui.painter()
@@ -821,6 +842,15 @@ fn nav_row(app: &mut PocketApp, ui: &mut Ui, id: &str) {
             }
         });
     });
+}
+
+/// Phone: switches the board between moving pieces and drawing marks/arrows.
+fn draw_toggle(app: &mut PocketApp, ui: &mut Ui, size: f32) {
+    let on = app.ui.draw_mode;
+    if widgets::icon_button_sized(ui, ph::PENCIL_SIMPLE, app.t(T::DrawOnBoard), size, on).clicked()
+    {
+        app.ui.draw_mode = !on;
+    }
 }
 
 fn action_buttons(app: &mut PocketApp, ui: &mut Ui, id: &str) {

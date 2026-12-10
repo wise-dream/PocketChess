@@ -273,6 +273,21 @@ pub fn show(app: &mut PocketApp, ui: &mut Ui) {
             &mut app.settings.confirm_resign,
             tr(app.settings.language, T::ConfirmResignSetting),
         );
+        changed |= widgets::toggle(
+            ui,
+            &mut app.settings.premoves,
+            tr(app.settings.language, T::PremovesSetting),
+        );
+        let hint = if crate::MOBILE {
+            T::BoardDrawingHintMobile
+        } else {
+            T::BoardDrawingHint
+        };
+        ui.label(
+            egui::RichText::new(tr(app.settings.language, hint))
+                .color(palette(ui.ctx()).muted)
+                .font(crate::theme::font(crate::theme::FS_SMALL)),
+        );
     });
 
     // Sound, notifications, window and hotkeys exist only in the desktop build.

@@ -372,3 +372,103 @@ fn screenshots_hidpi() {
     );
     shot("game_compact", (360.0, 440.0), true, 2.0, app);
 }
+
+/// Board drawing and premoves: arrows (one bent knight arrow), coloured square marks and
+/// two queued premoves while the opponent is to move.
+#[test]
+#[ignore = "needs a GPU adapter; run explicitly"]
+fn screenshots_drawing_and_premoves() {
+    use egui::{Event, Modifiers, PointerButton, Pos2};
+    use egui_kittest::kittest::Queryable;
+    for dark in [false, true] {
+        let mut app = demo_app(
+            Lang::Ru,
+            ThemePref::System,
+            ViewMode::Full,
+            Screen::Game("g_1".into()),
+        );
+        // One more white move: now Boris (black) is to move and Anna can premove.
+        let mut moves = ITALIAN.to_vec();
+        moves.push("a1b1");
+        let g = state(
+            "g_1",
+            &moves,
+            player("u_me", "Anna", true),
+            player("u_b", "Boris", true),
+            Some(TimeControl::minutes(5, 3)),
+            31,
+        );
+        app.store
+            .games
+            .insert("g_1".into(), GameView::new(g).unwrap());
+        app.ui.premoves.insert(
+            "g_1".into(),
+            ["c1g5", "b3f7"]
+                .iter()
+                .map(|m| chess_core::UciMove::parse(m).unwrap())
+                .collect(),
+        );
+        let size = (1280.0, 800.0);
+        let mut h = Harness::builder()
+            .with_size(vec2(size.0, size.1))
+            .with_theme(if dark {
+                egui::Theme::Dark
+            } else {
+                egui::Theme::Light
+            })
+            .with_max_steps(8)
+            .with_context_setup(|ctx| {
+                client::theme::install_fonts(ctx);
+                client::theme::apply(ctx);
+            })
+            .wgpu()
+            .build_ui_state(|ui, app: &mut PocketApp| client::ui::root(app, ui), app);
+        h.run_ok();
+        let rect = h.get_by_label("Chessboard").rect();
+        let at = |sq: &str| -> Pos2 {
+            let f = (sq.as_bytes()[0] - b'a') as f32;
+            let r = (sq.as_bytes()[1] - b'1') as f32;
+            let s = rect.width() / 8.0;
+            rect.min + vec2((f + 0.5) * s, (7.0 - r + 0.5) * s)
+        };
+        let right = |h: &mut Harness<PocketApp>, a: Pos2, b: Pos2, m: Modifiers| {
+            h.event(Event::ModifiersChanged(m));
+            h.event(Event::PointerMoved(a));
+            h.step();
+            h.event(Event::PointerButton {
+                pos: a,
+                button: PointerButton::Secondary,
+                pressed: true,
+                modifiers: m,
+            });
+            h.step();
+            for i in 1..=6 {
+                h.event(Event::PointerMoved(a + (b - a) * (i as f32 / 6.0)));
+                h.step();
+            }
+            h.event(Event::PointerButton {
+                pos: b,
+                button: PointerButton::Secondary,
+                pressed: false,
+                modifiers: m,
+            });
+            h.step();
+            h.event(Event::ModifiersChanged(Modifiers::default()));
+            h.step();
+        };
+        right(&mut h, at("f3"), at("g5"), Modifiers::default());
+        right(&mut h, at("d1"), at("d8"), Modifiers::SHIFT);
+        right(&mut h, at("f7"), at("f7"), Modifiers::default());
+        right(&mut h, at("e5"), at("e5"), Modifiers::CTRL);
+        right(&mut h, at("c7"), at("c7"), Modifiers::SHIFT);
+        // Park the pointer outside the board so no hover effect shows.
+        h.event(Event::PointerMoved(Pos2::new(5.0, 5.0)));
+        h.run_ok();
+        let img = h.render().expect("render");
+        let name = format!(
+            "drawing_premoves_1280x800_{}.png",
+            if dark { "dark" } else { "light" }
+        );
+        img.save(out_dir().join(name)).unwrap();
+    }
+}
